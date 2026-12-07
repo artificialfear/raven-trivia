@@ -1,0 +1,42 @@
+# Raven Trivia: Session Handoff
+
+Point a new session at this file to pick up where the last one left off. README.md documents every feature and file.
+
+## Project
+- Raven Trivia: a quiz-show trivia game (category board, Daily Doubles, final round) for Raven Band, in the spirit of JeopardyLabs, except every team buzzes in, wagers and answers on its own device.
+- Repo: artificialfear/raven-trivia, served by GitHub Pages at https://artificialfear.github.io/raven-trivia/ from index.html.
+- Named "Raven Trivia" rather than anything with "Jeopardy" in it, since that's a trademark and Mat shares tools with other directors.
+
+## Current state (v1.0.0)
+- Built and tested end to end; nothing half-finished.
+- Board (ViewBoard) hosts; team devices join with ?join=CODE (QR on the board); teacher's host remote with ?host=CODE&key=KEY.
+- Classic buzz-in: buzzers locked until the host opens them (or auto after a reading time), early buzz = 0.8 s device lockout, first arrival at the board wins, wrong answer = lose points (toggle) + locked out + buzzers reopen for the rest.
+- Daily Doubles (0–3 random, never the top row, weighted toward lower rows; or forced with a DD column) with the wager on the team's device.
+- Final round: wagers and typed answers on devices, judged lowest score first.
+- Question sets: built-in (sets/*.txt), device-saved "My sets" with an in-app editor, and Google Sheet sets via a "Game Sets" index tab (same approach as Grudgeball).
+- Undo stack, score fixes, control changes, team renames, manual buzz for a team with no device, game saved on the board across refreshes, light/dark theme, full screen.
+
+## Decisions Mat made
+- Classic buzz-in (not turn + steal), wrong answers cost points by default.
+- Wagers on devices for Daily Doubles and the final round only (not every clue).
+- Sets from a Google Sheet plus an in-app editor, like Grudgeball.
+- Repo name artificialfear/raven-trivia.
+
+## Technical notes
+- Single-file build: build.py inlines lib/peerjs.min.js, lib/qrcode.js, src/*.js and sets/*.txt into index.html. Sounds stay in sounds/ with ?v=content-hash cache busting.
+- All state changes go through `act(a, x)` in board.js. `controls()` returns the buttons for the current phase; the board's control bar AND the host remote both render from it, so a new action only needs adding there once.
+- Phases: lobby → board → reading → open → answering → reveal (→ board), dd-wager → dd-clue → reveal, final-intro → final-clue → final-judge → end.
+- Each device gets its own view (`teamView(team)` / `hostView()`). Team devices never receive an answer before it's revealed; the host view has everything.
+- Buzz order is by arrival at the board (no client clocks involved). Later buzzes within the same clue are recorded with ms behind the first.
+- Host remote is protected by a 6-letter key in its URL (rt_key). It's a classroom-level guard, not real security: the key is in the URL and in the board's localStorage. "New host link" on the board rotates it.
+- localStorage keys (board): rt_cfg, rt_sets, rt_sheet, rt_game, rt_code, rt_key, rt_theme, rt_sound. Devices: rt_dev, rt_team_<CODE>.
+- ViewBoard-safe CSS: no 4/8-digit hex colors, no `inset:`, no bare aspect-ratio. JS avoids `?.` and `??`.
+- Fonts load from Google Fonts with system fallbacks (same as Grudgeball).
+
+## Tests
+- `python3 tests/e2e.py` — a board, three team devices (touch), a host remote and a bad-key remote play a full game over a local PeerJS server: joining, renaming, early-buzz lockout, buzz order, wrong/correct, undo, Daily Double wager cap, final wagers/answers/judging, results, board refresh with devices reconnecting. Screenshots land in tests/shots/ (git-ignored).
+- Needs `peer` and `express` from npm; set PEER_NODE_MODULES to their node_modules folder (default ../peerserver/node_modules).
+
+## Open items / to confirm with Mat
+- Confirm PeerJS connects on the school Wi-Fi with student iPads (Grudgeball's remote uses the same service; if it works there, this will too). If the network blocks it, the board shows "Can't reach the connection service".
+- Ideas not built yet: images or audio/YouTube clips in clues, staff-notation clues (could reuse Grudgeball's VexFlow music questions), a second "double points" round, per-class team presets, an export/import file for "My sets".

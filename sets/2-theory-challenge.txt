@@ -1,0 +1,32 @@
+# Set: Music Theory Challenge (7th-8th grade)
+Key Signatures | 100 | Which major key has no sharps or flats? | C major
+Key Signatures | 200 | How many sharps are in G major? | 1 (F♯)
+Key Signatures | 300 | How many flats are in concert B♭ major? | 2 (B♭ and E♭)
+Key Signatures | 400 | How many flats are in concert E♭ major? | 3 (B♭, E♭ and A♭)
+Key Signatures | 500 | How many flats are in A♭ major? | 4 (B♭, E♭, A♭ and D♭)
+Intervals | 100 | The distance between two notes is called this. | An interval
+Intervals | 200 | From C up to the next C is what interval? | An octave
+Intervals | 300 | From C up to G is what interval? | A perfect 5th
+Intervals | 400 | From C up to E is what interval? | A major 3rd
+Intervals | 500 | How many half steps are in a major 3rd? | 4
+Scales | 100 | A scale made of all half steps is called this. | A chromatic scale
+Scales | 200 | W–W–H–W–W–W–H is the step pattern for this kind of scale. | A major scale
+Scales | 300 | What is the 5th note of a C major scale? | G
+Scales | 400 | What is the 4th note of an F major scale? | B♭
+Scales | 500 | What is the relative minor of C major? | A minor
+Rhythm | 100 | How many sixteenth notes equal one quarter note? | 4
+Rhythm | 200 | Three notes played in the time of two is called this. | A triplet
+Rhythm | 300 | Emphasis on a weak beat or an off-beat is called this. | Syncopation
+Rhythm | 400 | In 6/8 counted in six, which note gets one beat? | The eighth note
+Rhythm | 500 | In cut time (2/2), how many beats are in a measure, and which note gets one beat? | 2 beats; the half note
+Italian Terms | 100 | What does legato mean? | Smooth and connected
+Italian Terms | 200 | What does staccato mean? | Short and detached
+Italian Terms | 300 | What does andante mean? | Walking tempo
+Italian Terms | 400 | What does simile mean? | Continue in the same way
+Italian Terms | 500 | What does subito mean? | Suddenly
+Chords | 100 | Three or more notes played together is called this. | A chord
+Chords | 200 | A three-note chord stacked in thirds is called this. | A triad
+Chords | 300 | Name the notes in a C major triad. | C, E and G
+Chords | 400 | Name the notes in a G major triad. | G, B and D
+Chords | 500 | In a major key, the chord built on the 5th scale degree (Roman numeral V) has this name. | The dominant
+Final: Musical Form | | A piece with three sections, where the first section comes back at the end, has this form. | Ternary form (ABA)

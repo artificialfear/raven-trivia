@@ -1,0 +1,10 @@
+# Changelog
+
+## 1.0.0 — December 7, 2026
+- First version.
+- Category board on the ViewBoard; teams join on iPads by scanning a QR code.
+- Buzz in from each team's device. The first team in answers; a wrong answer locks that team out and reopens the buzzers.
+- Daily Doubles and a final round, with wagers (and final answers) entered on the team's device.
+- Host remote: run the game from your own iPad with the answers shown privately.
+- Question sets: two built-in band sets, your own sets with an in-app editor, or sets from a Google Sheet.
+- Undo, score fixes, light/dark theme, full screen, and the game survives a board refresh.

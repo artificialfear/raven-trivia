@@ -1,0 +1,33 @@
+# Set: Band Basics (6th grade)
+# One clue per line:  Category | Points | Clue | Answer
+Dynamics | 100 | What does piano (p) mean? | Soft
+Dynamics | 200 | What does forte (f) mean? | Loud
+Dynamics | 300 | What does mezzo forte (mf) mean? | Medium loud
+Dynamics | 400 | Gradually getting louder is called this. | Crescendo
+Dynamics | 500 | What does pianissimo (pp) mean? | Very soft
+Notes & Rests | 100 | In 4/4 time, how many beats does a quarter note get? | 1 beat
+Notes & Rests | 200 | In 4/4 time, how many beats does a half note get? | 2 beats
+Notes & Rests | 300 | In 4/4 time, how many beats does a whole rest get? | 4 beats (a whole measure)
+Notes & Rests | 400 | In 4/4 time, how many beats does a dotted half note get? | 3 beats
+Notes & Rests | 500 | How many eighth notes equal one half note? | 4
+Instruments | 100 | Which brass instrument uses a slide instead of valves? | Trombone
+Instruments | 200 | Which woodwind instrument uses no reed at all? | Flute
+Instruments | 300 | Name the two woodwinds in our band that use a single reed. | Clarinet and saxophone
+Instruments | 400 | Name the two woodwinds that use a double reed. | Oboe and bassoon
+Instruments | 500 | What is the lowest-pitched brass instrument in the band? | Tuba
+Music Symbols | 100 | What symbol raises a note a half step? | A sharp (♯)
+Music Symbols | 200 | What symbol lowers a note a half step? | A flat (♭)
+Music Symbols | 300 | What symbol cancels a sharp or a flat? | A natural (♮)
+Music Symbols | 400 | This symbol tells you to hold a note until the conductor cuts you off. | A fermata
+Music Symbols | 500 | A curved line connecting two notes of the same pitch is called this. | A tie
+Reading Music | 100 | How many lines are on a music staff? | 5
+Reading Music | 200 | Name the treble clef spaces from bottom to top. | F A C E
+Reading Music | 300 | Name the treble clef lines from bottom to top. | E G B D F
+Reading Music | 400 | Name the bass clef lines from bottom to top. | G B D F A
+Reading Music | 500 | What does the top number of a time signature tell you? | How many beats are in each measure
+Tempo & Terms | 100 | What is the speed of the beat called? | Tempo
+Tempo & Terms | 200 | What does D.C. (Da Capo) mean? | Go back to the beginning
+Tempo & Terms | 300 | What does ritardando (rit.) mean? | Gradually slow down
+Tempo & Terms | 400 | What does allegro mean? | Fast
+Tempo & Terms | 500 | What does accelerando (accel.) mean? | Gradually get faster
+Final: Famous Composers | | He wrote nine symphonies and the "Moonlight" Sonata, and kept composing after he lost his hearing. | Ludwig van Beethoven

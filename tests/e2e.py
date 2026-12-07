@@ -1,0 +1,193 @@
+"""End-to-end test: a board, three team iPads and a host remote play a whole game over a LOCAL PeerJS server.
+Needs: pip playwright; node with `peer` and `express` installed where PEER_NODE_MODULES points (default ../peerserver/node_modules).
+Run:  python3 tests/e2e.py        Screenshots go to tests/shots/."""
+import os, sys, time, subprocess, json, socket
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHOTS = os.path.join(ROOT, "tests", "shots"); os.makedirs(SHOTS, exist_ok=True)
+NODE_MODULES = os.environ.get("PEER_NODE_MODULES", os.path.join(os.path.dirname(ROOT), "peerserver", "node_modules"))
+fails = []
+def check(cond, msg):
+    print(("  ok   " if cond else "  FAIL ") + msg)
+    if not cond: fails.append(msg)
+def wait_port(p):
+    for _ in range(100):
+        try: socket.create_connection(("127.0.0.1", p), 0.2).close(); return
+        except OSError: time.sleep(0.1)
+    sys.exit("port %d never opened" % p)
+
+env = dict(os.environ, NODE_PATH=NODE_MODULES)
+peer = subprocess.Popen(["node", os.path.join(ROOT, "tests", "peer-test-server.js")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+web = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "--bind", "127.0.0.1"], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+wait_port(9000); wait_port(8765)
+Q = "peerhost=127.0.0.1&peerport=9000"
+BASE = "http://127.0.0.1:8765/index.html"
+errors = []
+
+try:
+    with sync_playwright() as pw:
+        br = pw.chromium.launch(channel="chromium")
+        def ctx(w, h, touch=False):
+            c = br.new_context(viewport={"width": w, "height": h}, has_touch=touch)
+            p = c.new_page()
+            p.on("response", lambda r: errors.append("404 " + r.url) if r.status == 404 else None)
+            p.on("pageerror", lambda e, p=p: errors.append(str(e)))
+            p.on("console", lambda m: errors.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
+            return p
+        board = ctx(1366, 768)
+        board.goto(BASE + "?" + Q); board.wait_for_selector("#startBtn")
+        board.click("#tMinus")   # 3 teams
+        board.fill("[data-tn='0']", "Trumpets"); board.fill("[data-tn='1']", "Clarinets"); board.fill("[data-tn='2']", "Percussion")
+        board.screenshot(path=SHOTS + "/01-setup.png")
+        board.click("#startBtn")
+        board.wait_for_function("NETSTAT.s==='ready'", timeout=15000)
+        board.screenshot(path=SHOTS + "/02-lobby.png")
+        code = board.evaluate("ROOM.code"); key = board.evaluate("ROOM.key")
+        check(board.evaluate("S.phase") == "lobby", "game starts in the lobby")
+
+        teams = []
+        for i in range(3):
+            t = ctx(820, 1180, touch=True)
+            t.goto(BASE + "?join=" + code + "&" + Q)
+            t.wait_for_selector("[data-claim='%d']" % i, timeout=15000)
+            if i == 0: t.screenshot(path=SHOTS + "/03-team-pick.png")
+            t.click("[data-claim='%d']" % i)
+            teams.append(t)
+        board.wait_for_function("devCount(0)===1 && devCount(1)===1 && devCount(2)===1", timeout=10000)
+        check(True, "three team devices joined their teams")
+        # a team renames itself in the lobby
+        teams[2].wait_for_selector("#rnIn"); teams[2].fill("#rnIn", "Drum Line"); teams[2].click("#rnGo")
+        board.wait_for_function("S.teams[2].name==='Drum Line'", timeout=5000)
+        check(True, "team can rename itself before the first clue")
+        board.screenshot(path=SHOTS + "/04-lobby-joined.png")
+
+        host = ctx(1024, 768, touch=True)
+        host.goto(BASE + "?host=" + code + "&key=" + key + "&" + Q)
+        host.wait_for_selector(".hphase", timeout=15000)
+        bad = ctx(800, 600)
+        bad.goto(BASE + "?host=" + code + "&key=WRONGKEY&" + Q)
+        bad.wait_for_function("document.body.innerText.indexOf('out of date')>=0", timeout=15000)
+        check(True, "a host link with the wrong key is refused")
+
+        board.keyboard.press("Space")   # start the game
+        board.wait_for_function("S.phase==='board'")
+        board.evaluate("S.control=0; save()")
+        board.screenshot(path=SHOTS + "/05-board.png")
+
+        # a normal (non Daily Double) clue
+        cr = board.evaluate("(function(){for(var c=0;c<S.cats.length;c++)for(var r=1;r<S.cats[c].clues.length;r++)if(!S.cats[c].clues[r].dd)return [c,r];})()")
+        board.click("[data-pick='%d,%d']" % tuple(cr))
+        board.wait_for_function("S.phase==='reading'")
+        for t in teams: t.wait_for_selector(".buzzer.wait")
+        teams[0].tap("#buzzer")   # too early: short lockout
+        teams[0].wait_for_selector(".buzzer.early")
+        teams[0].screenshot(path=SHOTS + "/06-team-too-early.png")
+        board.screenshot(path=SHOTS + "/07-clue-reading.png")
+        board.keyboard.press("Space")   # open buzzers
+        board.wait_for_function("S.phase==='open'")
+        teams[1].wait_for_selector(".buzzer.go")
+        teams[1].screenshot(path=SHOTS + "/08-team-buzz-open.png")
+        teams[0].tap("#buzzer")         # still locked out from buzzing early -> ignored
+        teams[1].tap("#buzzer"); teams[2].dispatch_event("#buzzer", "touchstart")   # a near-simultaneous second buzz
+        board.wait_for_function("S.phase==='answering'")
+        time.sleep(0.4)
+        check(board.evaluate("S.answering") == 1, "first buzz wins (team 2), early buzzer was locked out")
+        print("  info buzz order recorded:", board.evaluate("JSON.stringify(S.buzzes)"))
+        teams[1].wait_for_selector(".buzzer.you"); teams[1].screenshot(path=SHOTS + "/09-team-youre-in.png")
+        teams[2].wait_for_selector(".buzzer.other"); teams[2].screenshot(path=SHOTS + "/10-team-other-buzzed.png")
+        board.screenshot(path=SHOTS + "/11-board-answering.png")
+        host.wait_for_selector(".hwho"); host.screenshot(path=SHOTS + "/12-host-answering.png")
+        v = board.evaluate("curClue().v")
+        host.click("text=✗ Wrong")       # judged from the host remote
+        board.wait_for_function("S.phase==='open'")
+        check(board.evaluate("S.teams[1].score") == -v, "wrong answer subtracts the clue value")
+        teams[1].wait_for_selector(".buzzer.locked")
+        teams[1].dispatch_event("#buzzer", "touchstart")
+        time.sleep(0.3)
+        check(board.evaluate("S.phase") == "open", "a locked-out team can't buzz again")
+        teams[2].wait_for_selector(".buzzer.go"); teams[2].tap("#buzzer")
+        board.wait_for_function("S.phase==='answering' && S.answering===2")
+        board.keyboard.press("c")
+        board.wait_for_function("S.phase==='reveal'")
+        check(board.evaluate("S.teams[2].score") == v and board.evaluate("S.control") == 2, "correct answer scores and takes control")
+        board.screenshot(path=SHOTS + "/13-board-reveal.png")
+        teams[2].screenshot(path=SHOTS + "/14-team-correct.png")
+        board.keyboard.press("Space")
+        board.wait_for_function("S.phase==='board'")
+
+        # undo the last correct answer, then redo it by judging again
+        board.evaluate("act('undo')")
+        check(board.evaluate("S.phase") == "answering" and board.evaluate("S.teams[2].score") == 0, "undo reverses the last judgment")
+        board.keyboard.press("c"); board.wait_for_function("S.phase==='reveal'"); board.keyboard.press("Space")
+
+        # Daily Double, wagered from the team's iPad
+        dd = board.evaluate("(function(){for(var c=0;c<S.cats.length;c++)for(var r=0;r<S.cats[c].clues.length;r++)if(S.cats[c].clues[r].dd&&!S.cats[c].clues[r].used)return [c,r];})()")
+        check(dd is not None, "a Daily Double was placed on the board")
+        board.click("[data-pick='%d,%d']" % tuple(dd))
+        board.wait_for_function("S.phase==='dd-wager'")
+        board.screenshot(path=SHOTS + "/15-board-daily-double.png")
+        teams[2].wait_for_selector("#wIn")
+        mx = board.evaluate("ddMax(2)")
+        teams[2].screenshot(path=SHOTS + "/16-team-dd-wager.png")
+        teams[2].fill("#wIn", str(mx + 5000)); teams[2].click("#wGo")   # over the max -> capped
+        board.wait_for_function("S.phase==='dd-clue'")
+        check(board.evaluate("S.wager") == mx, "Daily Double wager is capped at the allowed maximum")
+        before = board.evaluate("S.teams[2].score")
+        board.screenshot(path=SHOTS + "/17-board-dd-clue.png")
+        board.keyboard.press("w")
+        board.wait_for_function("S.phase==='reveal'")
+        check(board.evaluate("S.teams[2].score") == before - mx, "missed Daily Double loses the wager")
+        board.keyboard.press("Space")
+
+        # final round
+        board.evaluate("S.teams[0].score=1000; S.teams[1].score=-200; S.teams[2].score=600; save()")
+        board.evaluate("act('skipToFinal')")
+        board.wait_for_function("S.phase==='final-intro'")
+        check(board.evaluate("S.fin.wagers[1]") == 0, "a team at zero or below is locked to a 0 wager")
+        teams[0].wait_for_selector("#wIn"); teams[0].fill("#wIn", "800"); teams[0].click("#wGo")
+        teams[2].wait_for_selector("#wIn"); teams[2].fill("#wIn", "600"); teams[2].click("#wGo")
+        board.wait_for_function("S.fin.wagers[0]===800 && S.fin.wagers[2]===600")
+        board.screenshot(path=SHOTS + "/18-board-final-intro.png")
+        teams[0].screenshot(path=SHOTS + "/19-team-final-wager.png")
+        board.keyboard.press("Space")
+        board.wait_for_function("S.phase==='final-clue'")
+        for i, ans in ((0, "Beethoven"), (1, "Mozart"), (2, "Ludwig van Beethoven")):
+            teams[i].wait_for_selector("#fAns"); teams[i].fill("#fAns", ans); teams[i].click("#fGo")
+        board.wait_for_function("Object.keys(S.fin.answers).length===3")
+        teams[0].screenshot(path=SHOTS + "/20-team-final-answer.png")
+        board.screenshot(path=SHOTS + "/21-board-final-clue.png")
+        host.screenshot(path=SHOTS + "/22-host-final.png")
+        board.keyboard.press("l")
+        board.wait_for_function("S.phase==='final-judge'")
+        check(board.evaluate("S.fin.order") == [1, 2, 0], "final answers are judged lowest score first")
+        for ok in (False, True, True):
+            board.keyboard.press("Space"); time.sleep(0.1)
+            board.keyboard.press("c" if ok else "w"); time.sleep(0.1)
+        board.keyboard.press("a")
+        board.screenshot(path=SHOTS + "/23-board-final-judged.png")
+        check(board.evaluate("[S.teams[0].score,S.teams[1].score,S.teams[2].score]") == [1800, -200, 1200], "final wagers scored correctly")
+        board.keyboard.press("Space")
+        board.wait_for_function("S.phase==='end'")
+        board.screenshot(path=SHOTS + "/24-board-end.png")
+        teams[0].wait_for_function("document.body.innerText.indexOf('YOU WON')>=0", timeout=5000)
+        teams[0].screenshot(path=SHOTS + "/25-team-won.png")
+        check(True, "winner's device shows YOU WON")
+
+        # reload the board mid-game: devices reconnect to the same teams
+        board.evaluate("act('again')")
+        board.reload(); board.wait_for_function("SCREEN==='game' && S.phase==='lobby'", timeout=10000)
+        board.wait_for_function("devCount(0)===1 && devCount(1)===1 && devCount(2)===1", timeout=20000)
+        check(True, "after a board refresh, every device reconnects to its own team")
+
+        # light theme + phone-size buzzer
+        board.evaluate("act('begin'); toggleTheme()"); board.screenshot(path=SHOTS + "/26-board-light.png")
+        phone = ctx(390, 844, touch=True); phone.goto(BASE + "?join=" + code + "&" + Q); phone.wait_for_selector("[data-claim]", timeout=15000)
+        phone.click("[data-claim='0']"); phone.wait_for_selector(".tmsg"); phone.screenshot(path=SHOTS + "/27-phone.png")
+        br.close()
+finally:
+    peer.terminate(); web.terminate()
+
+real = [e for e in errors if "ERR_CONNECTION" not in e and "net::" not in e]
+check(not real, "no page errors" + ("" if not real else ": " + " | ".join(real[:5])))
+print("\n%d failure(s)" % len(fails)); sys.exit(1 if fails else 0)

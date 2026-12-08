@@ -356,7 +356,13 @@ function renderGame(){
   $("#app").innerHTML = '<div id="game" class="ph-' + P + '">' + topbarHTML() + '<div class="main">' + main + '</div>' + controlsHTML() + scoresHTML() + '</div>';
   var ct = $(".clue-text"); if(ct) fitText(ct, P==="reveal" ? 44 : 64, 18);
   var at = $(".answer-text"); if(at) fitText(at, 60, 18);
-  var cats = $$(".cat span"); cats.forEach(function(el){ fitText(el, 22, 10); });
+  // category names: start as big as the header box allows (about half its height), shrink only if a name doesn't fit
+  var cats = $$(".cat span");
+  if(cats.length){
+    var sizes = cats.map(function(el){ return fitInBox(el, el.parentNode, 72, 12); });
+    var same = Math.min.apply(null, sizes);   // one size for every header so the row looks even
+    cats.forEach(function(el){ el.style.fontSize = same + "px"; });
+  }
   updateTimerUI(); updateNetBits();
 }
 function topbarHTML(){
@@ -407,7 +413,7 @@ function scoresHTML(){
 }
 function gridHTML(){
   var nC = S.cats.length, nR = Math.max.apply(null, S.cats.map(function(C){ return C.clues.length; }));
-  var h = '<div class="grid" style="grid-template-columns:repeat(' + nC + ',minmax(0,1fr));grid-template-rows:minmax(64px,0.9fr) repeat(' + nR + ',minmax(0,1fr))">';
+  var h = '<div class="grid" style="grid-template-columns:repeat(' + nC + ',minmax(0,1fr));grid-template-rows:minmax(80px,1.15fr) repeat(' + nR + ',minmax(0,1fr))">';
   S.cats.forEach(function(C){ h += '<div class="cat"><span>' + esc(C.name) + '</span></div>'; });
   for(var r=0; r<nR; r++) S.cats.forEach(function(C, c){
     var x = C.clues[r];

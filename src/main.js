@@ -20,4 +20,6 @@
   else renderSetup();
   if(SHEET.id) syncSheet(true);
   window.addEventListener("resize", function(){ if(SCREEN==="game") renderGame(); });
+  // the board's fonts may finish loading after the first draw: measure the category names again once they have
+  try{ if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ if(SCREEN==="game") renderGame(); }); }catch(e){}
 })();

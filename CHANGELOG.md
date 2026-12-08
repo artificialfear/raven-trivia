@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.1 — December 7, 2026
+- Category names on the board are much larger: each one now fills its header box (all headers share one size so the row stays even), instead of staying at a small fixed size.
+
 ## 1.0.0 — December 7, 2026
 - First version.
 - Category board on the ViewBoard; teams join on iPads by scanning a QR code.

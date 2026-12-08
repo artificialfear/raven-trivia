@@ -62,6 +62,20 @@ function fitText(el, maxPx, minPx){
   }
 }
 
+// largest whole-pixel size at which el fits inside box (by its real height, and with no word wider than the box)
+function fitInBox(el, box, maxPx, minPx){
+  var cs = getComputedStyle(box);
+  var availH = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  var lo = minPx, hi = maxPx, best = minPx;
+  while(lo <= hi){
+    var mid = Math.floor((lo + hi) / 2);
+    el.style.fontSize = mid + "px";
+    if(el.offsetHeight <= availH && el.scrollWidth <= el.clientWidth + 1){ best = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  el.style.fontSize = best + "px";
+  return best;
+}
+
 /* ---------- full screen (prefixed APIs for older browsers) ---------- */
 function fsSupported(){ var d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen || d.msRequestFullscreen); }
 function fsActive(){ return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement); }

@@ -8,7 +8,9 @@ function saveCfg(){ store.set("rt_cfg", CFG); }
 var BUILTIN = window.BUILTIN_SETS || {};
 var MYSETS = store.get("rt_sets", {});
 function saveMySets(){ store.set("rt_sets", MYSETS); }
-var SHEET = store.get("rt_sheet", null) || { url:"", id:"", sets:{}, order:[], synced:0, error:"" };
+// Mat's "Raven Trivia Questions" sheet: every browser starts connected to it (Google Sheet button > Disconnect turns it off on that browser)
+var DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1ai6ETJoxDK_S553oHueXgE4vubkD2dOa2IatImy16qE/edit";
+var SHEET = store.get("rt_sheet", null) || { url:DEFAULT_SHEET_URL, id:sheetIdOf(DEFAULT_SHEET_URL), sets:{}, order:[], synced:0, error:"" };
 
 function setSource(n){
   if(SHEET.sets && SHEET.sets[n]!=null) return "sheet";

@@ -3146,7 +3146,9 @@ function saveCfg(){ store.set("rt_cfg", CFG); }
 var BUILTIN = window.BUILTIN_SETS || {};
 var MYSETS = store.get("rt_sets", {});
 function saveMySets(){ store.set("rt_sets", MYSETS); }
-var SHEET = store.get("rt_sheet", null) || { url:"", id:"", sets:{}, order:[], synced:0, error:"" };
+// Mat's "Raven Trivia Questions" sheet: every browser starts connected to it (Google Sheet button > Disconnect turns it off on that browser)
+var DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1ai6ETJoxDK_S553oHueXgE4vubkD2dOa2IatImy16qE/edit";
+var SHEET = store.get("rt_sheet", null) || { url:DEFAULT_SHEET_URL, id:sheetIdOf(DEFAULT_SHEET_URL), sets:{}, order:[], synced:0, error:"" };
 
 function setSource(n){
   if(SHEET.sets && SHEET.sets[n]!=null) return "sheet";
@@ -3913,7 +3915,8 @@ function syncSheet(quiet){
         SHEET.sets = sets; SHEET.order = names.filter(function(n){ return sets[n]!=null; }); SHEET.synced = Date.now();
         SHEET.error = missing.length ? ("Tab" + (missing.length>1 ? "s" : "") + " not found: " + missing.join(", ")) : "";
         store.set("rt_sheet", SHEET);
-        if(!setSource(CFG.set)) CFG.set = allSetNames()[0] || "";
+        // a browser where nobody has picked a set yet starts on the sheet's first set
+        if(!setSource(CFG.set) || (!CFG.setChosen && SHEET.order.length)){ CFG.set = SHEET.order[0] || allSetNames()[0] || ""; saveCfg(); }
         if(!quiet) toast("📄 Synced " + plural(SHEET.order.length, "set") + " from your Google Sheet", "good");
         return true;
       });
@@ -4066,7 +4069,7 @@ function renderSetup(){
   on("themeBtn", "click", toggleTheme);
   on("fsBtn", "click", toggleFullscreen);
   on("resumeBtn", "click", function(){ startNet(); renderGame(); });
-  on("setSel", "change", function(e){ CFG.set = e.target.value; saveCfg(); renderSetup(); });
+  on("setSel", "change", function(e){ CFG.set = e.target.value; CFG.setChosen = true; saveCfg(); renderSetup(); });
   on("editSet", "click", function(){ openEditor("edit"); });
   on("copySet", "click", function(){ openEditor("copy"); });
   on("newSet", "click", function(){ openEditor("new"); });

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.3 — December 8, 2026
+- Every browser now connects to the Raven Trivia Questions Google Sheet by default, so the Winter Reward Day set is there without any setup.
+
 ## 1.0.2 — December 8, 2026
 - Team names on the scoreboard are much larger (up to about the size of the scores) and shrink only as much as needed to fit long names on one line.
 

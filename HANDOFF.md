@@ -9,7 +9,7 @@ Point a new session at this file to pick up where the last one left off. README.
 
 ## Current state (v1.1.0)
 - v1.1.0 adds: fair buzzing (latency compensation), heartbeat + offline dots + client watchdog reconnect, finish-by timer, clue zoom, buzz flash, score count-up/floating deltas, podium + confetti, winter theme (snow on board and iPads), picture clues (column F), original sounds (think loop, DD sting, horn, per-team buzz pitches, last-5-second ticks), fonts inlined.
-- Rollout: v1.1 was previewed at /beta/ on main (beta/index.html + beta/sounds) while v1.0.2 stayed live at the root. When Mat approves, build to the root, delete beta/, and add a `Theme: Winter` row (column A) plus an `Image` header in F1 to the Winter Reward Day tab of his Raven Trivia Questions sheet.
+- Rollout: v1.1 was previewed at /beta/ on main (beta/index.html + beta/sounds) while v1.0.2 stayed live at the root. When Mat approves, build to the root, delete beta/, and add a `Theme: Winter` row (column A) plus an `Image` header in F1 to the "LYP Quarter 2 Reward" tab (formerly "Winter Reward Day") of his Raven Trivia Questions sheet. LYP = Love Your People, STEM Academy's positive behavior program; the event is the LYP Quarter 2 Reward.
 
 - Built and tested end to end; nothing half-finished.
 - Board (ViewBoard) hosts; team devices join with ?join=CODE (QR on the board); teacher's host remote with ?host=CODE&key=KEY.

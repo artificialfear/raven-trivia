@@ -114,6 +114,8 @@ function NetClient(code, h){
   return {
     send: function(msg){ try{ if(conn && conn.open){ conn.send(msg); return true; } }catch(e){} return false; },
     isOpen: function(){ return !!(conn && conn.open); },
+    // the board went quiet (no heartbeat): drop this connection and dial again
+    reconnect: function(){ var c = conn; conn = null; try{ if(c) c.close(); }catch(e){} tries++; schedule(200); },
     close: function(){ alive = false; try{ if(conn) conn.close(); }catch(e){} try{ if(peer) peer.destroy(); }catch(e){} }
   };
 }

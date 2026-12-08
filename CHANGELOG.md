@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 — December 2026
+- **Fair buzzing:** the board measures each device's network delay and orders buzzes by when they were pressed, not when they arrived (it waits 0.15 s to collect near-ties).
+- **Offline dots:** devices check in every 1.5 s. A team whose iPad drops shows "● offline" on its score card right away, and iPads reconnect on their own if the board goes quiet.
+- **Finish-by time:** set an end time on setup (or from the menu). The top bar counts down, and 5 minutes before the end (2 without a final round) the board tells you it's time for the final round and gives you a button for it.
+- **Clue zoom:** the clue grows out of the tile you picked.
+- **Buzz flash:** the whole board flashes the buzzing team's color and name.
+- **Score animations:** scores count up or down, "+400" floats off the card, and cards glow or shake.
+- **Winner podium** with confetti.
+- **Winter theme:** falling snow and an icy board, on the iPads too. Turn it on with a `Theme: Winter` row in the set, or with Look on the setup screen.
+- **Picture clues:** a picture link in the 6th column (F in the Google Sheet) shows the picture beside the clue on the board and on the iPads. Google Drive share links work.
+- **New sounds:** an original 32-second think track loops during the final round; a new Daily Double sting and time's-up horn; each team has its own buzzer pitch; the last 5 seconds of the buzz and answer timers tick.
+- **Fonts are built in,** so the board looks the same even if Google Fonts is blocked.
+
 ## 1.0.2 — December 8, 2026
 - Team names on the scoreboard are much larger (up to about the size of the scores) and shrink only as much as needed to fit long names on one line.
 

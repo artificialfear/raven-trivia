@@ -75,14 +75,23 @@ try:
         board.evaluate("S.control=0; save()")
         board.screenshot(path=SHOTS + "/05-board.png")
 
+        # heartbeats: every device has a measured round trip
+        board.wait_for_function("PEERS.filter(function(p){return p.role}).every(function(p){return p.rtts.length>=1})", timeout=10000)
+        check(True, "heartbeat measures each device's round trip")
+        # a picture on the first normal clue
         # a normal (non Daily Double) clue
         cr = board.evaluate("(function(){for(var c=0;c<S.cats.length;c++)for(var r=1;r<S.cats[c].clues.length;r++)if(!S.cats[c].clues[r].dd)return [c,r];})()")
+        board.evaluate("([c,r])=>{S.cats[c].clues[r].img='http://127.0.0.1:8765/tests/pic.png'; save()}", cr)
         board.click("[data-pick='%d,%d']" % tuple(cr))
         board.wait_for_function("S.phase==='reading'")
         for t in teams: t.wait_for_selector(".buzzer.wait")
         teams[0].tap("#buzzer")   # too early: short lockout
         teams[0].wait_for_selector(".buzzer.early")
         teams[0].screenshot(path=SHOTS + "/06-team-too-early.png")
+        board.wait_for_function("document.querySelector('.cluebox .cimg') && document.querySelector('.cluebox .cimg').naturalWidth>0", timeout=5000)
+        check(True, "picture clue shows on the board")
+        teams[1].wait_for_function("document.querySelector('.tpic') && document.querySelector('.tpic').naturalWidth>0", timeout=5000)
+        check(True, "picture clue shows on the team iPad")
         board.screenshot(path=SHOTS + "/07-clue-reading.png")
         board.keyboard.press("Space")   # open buzzers
         board.wait_for_function("S.phase==='open'")
@@ -90,6 +99,8 @@ try:
         teams[1].screenshot(path=SHOTS + "/08-team-buzz-open.png")
         teams[0].tap("#buzzer")         # still locked out from buzzing early -> ignored
         teams[1].tap("#buzzer"); teams[2].dispatch_event("#buzzer", "touchstart")   # a near-simultaneous second buzz
+        board.wait_for_selector(".flash")
+        board.screenshot(path=SHOTS + "/10b-board-buzz-flash.png")
         board.wait_for_function("S.phase==='answering'")
         time.sleep(0.4)
         check(board.evaluate("S.answering") == 1, "first buzz wins (team 2), early buzzer was locked out")
@@ -140,6 +151,37 @@ try:
         check(board.evaluate("S.teams[2].score") == before - mx, "missed Daily Double loses the wager")
         board.keyboard.press("Space")
 
+        # fairness: a buzz that ARRIVES later but was PRESSED earlier wins
+        board.evaluate("S.cats.forEach(function(C){C.clues.forEach(function(x){x.dd=false})}); save()")
+        cr2 = board.evaluate("(function(){for(var c=0;c<S.cats.length;c++)for(var r=0;r<S.cats[c].clues.length;r++)if(!S.cats[c].clues[r].used)return [c,r];})()")
+        board.evaluate("([c,r])=>{act('pick',[c,r]); act('open')}", cr2)
+        board.evaluate("(function(){var now=performance.now(); collectBuzz(0, now); collectBuzz(2, now-80);})()")
+        board.wait_for_function("S.phase==='answering'")
+        check(board.evaluate("S.answering") == 2, "latency compensation: the earlier press wins even though it arrived second")
+        check(board.evaluate("S.buzzes.length") == 2 and abs(board.evaluate("S.buzzes[1].ms") - 80) <= 2, "the other buzz is listed 0.08 s behind")
+        board.evaluate("act('reveal'); act('back')")
+        # a dropped iPad shows as offline on its card
+        teams[1].close()
+        board.wait_for_function("devOffline(1)", timeout=12000)
+        board.wait_for_selector(".team[data-team='1'] .offdev")
+        check(True, "a team whose iPad drops shows 'offline'")
+        t1 = ctx(820, 1180, touch=True); t1.goto(BASE + "?join=" + code + "&" + Q)
+        t1.wait_for_selector("[data-claim='1']", timeout=15000); t1.click("[data-claim='1']")
+        board.wait_for_function("devCount(1)===1", timeout=15000); teams[1] = t1
+        check(True, "the iPad rejoins its team after reopening the page")
+        # finish-by time: 4 minutes left -> wrap-up warning and a final-round button
+        board.evaluate("S.endAt=Date.now()+4*60000; S.endWarned=false; save()")
+        board.wait_for_function("S.endWarned===true", timeout=3000)
+        check(any(b["a"] == "skipToFinal" for b in board.evaluate("controls().btns")), "finish-by time offers the final round when time is short")
+        board.screenshot(path=SHOTS + "/17b-board-finish-warning.png")
+        # winter theme
+        board.evaluate("S.theme='winter'; save()")
+        board.wait_for_selector("#snow i")
+        teams[0].wait_for_selector("#snow i", timeout=5000)
+        check(True, "winter theme shows snow on the board and the iPads")
+        board.screenshot(path=SHOTS + "/17c-board-winter.png")
+        teams[0].screenshot(path=SHOTS + "/17d-team-winter.png")
+        board.evaluate("S.theme='classic'; S.endAt=null; save()")
         # final round
         board.evaluate("S.teams[0].score=1000; S.teams[1].score=-200; S.teams[2].score=600; save()")
         board.evaluate("act('skipToFinal')")
@@ -152,6 +194,7 @@ try:
         teams[0].screenshot(path=SHOTS + "/19-team-final-wager.png")
         board.keyboard.press("Space")
         board.wait_for_function("S.phase==='final-clue'")
+        check(board.evaluate("LOOP_NAME") == "think", "think music plays during the final clue")
         for i, ans in ((0, "Beethoven"), (1, "Mozart"), (2, "Ludwig van Beethoven")):
             teams[i].wait_for_selector("#fAns"); teams[i].fill("#fAns", ans); teams[i].click("#fGo")
         board.wait_for_function("Object.keys(S.fin.answers).length===3")
@@ -169,6 +212,10 @@ try:
         check(board.evaluate("[S.teams[0].score,S.teams[1].score,S.teams[2].score]") == [1800, -200, 1200], "final wagers scored correctly")
         board.keyboard.press("Space")
         board.wait_for_function("S.phase==='end'")
+        board.wait_for_selector("canvas.confetti"); board.wait_for_selector(".podium .pod.p1")
+        check(board.evaluate("LOOP_NAME") == "", "think music stops after the final")
+        check(True, "winner screen has a podium and confetti")
+        board.wait_for_timeout(1300)
         board.screenshot(path=SHOTS + "/24-board-end.png")
         teams[0].wait_for_function("document.body.innerText.indexOf('YOU WON')>=0", timeout=5000)
         teams[0].screenshot(path=SHOTS + "/25-team-won.png")

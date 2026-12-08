@@ -4,17 +4,20 @@
 ============================================================ */
 function hostApp(code, key){
   document.body.className = "hostmode";
-  var ST = null, STATUS = { s:"wait", msg:"Connecting…" }, timerRecv = 0, denied = "";
+  var ST = null, STATUS = { s:"wait", msg:"Connecting…" }, timerRecv = 0, denied = "", lastHeard = Date.now();
   var net = NetClient(code, {
     onStatus: function(s, msg){ STATUS = { s:s, msg:msg }; renderConn(); },
     onOpen: function(){ net.send({ type:"hello", role:"host", key:key, dev:deviceId() }); },
     onData: function(d){
+      lastHeard = Date.now();
+      if(d && d.type==="ping"){ net.send({ type:"pong", n:d.n }); return; }
       if(d && d.type==="denied"){ denied = d.msg; net.close(); render(); return; }
       if(!d || d.type!=="state") return;
       ST = d; timerRecv = Date.now(); render();
     }
   });
   keepAwake();
+  setInterval(function(){ if(!denied && net.isOpen() && Date.now() - lastHeard > 6000){ lastHeard = Date.now(); net.reconnect(); } }, 1000);
   $("#app").innerHTML = '<div class="happ"><div class="hhead"><div class="brand">RAVEN <b>TRIVIA</b> <small>HOST</small></div><div class="sp"></div><div id="hconn"></div></div><div id="hbody"></div></div>';
   function act(a, x){ if(!net.send({ type:"act", a:a, x:x==null ? null : x })) toast("Not connected — hang on…", "bad", 1500); }
   function renderConn(){
@@ -31,11 +34,11 @@ function hostApp(code, key){
     if(!ST){ b.innerHTML = '<div class="tmsg">Connecting to the board…</div>'; return; }
     if(ST.phase==="none"){ b.innerHTML = '<div class="tmsg big">No game is running.</div><div class="tmsg">Start a game on the board; this remote will follow along.</div>'; return; }
     var P = ST.phase, c = ST.controls, h = '<div class="hgrid"><div class="hmain">';
-    h += '<div class="hphase">' + esc(PH[P] || P) + '</div>';
+    h += '<div class="hphase">' + esc(PH[P] || P) + (ST.endLeft!=null ? ' <span class="hclock' + (ST.endLeft <= 300000 ? " warn" : "") + '">\u23f1 ' + Math.max(0, Math.round(ST.endLeft/60000)) + ' min left</span>' : '') + '</div>';
     if(ST.clue && ["reading","open","answering","reveal","dd-wager","dd-clue"].indexOf(P)>=0){
       h += '<div class="tclue"><div class="tch"><span>' + esc(ST.clue.cat) + '</span><b>' + (ST.clue.dd ? "Daily Double" : fmtPts(ST.clue.v)) + '</b></div>' +
         (P==="dd-wager" ? '<div class="tcq dim">(clue hidden from the room until the wager is in)</div>' : '') +
-        '<div class="tcq">' + esc(ST.clue.q) + '</div><div class="tca"><small>ANSWER</small>' + esc(ST.clue.a || "(none written)") + '</div></div>';
+        (ST.clue.img ? imgTag(ST.clue.img, "tpic") : '') + '<div class="tcq">' + esc(ST.clue.q) + '</div><div class="tca"><small>ANSWER</small>' + esc(ST.clue.a || "(none written)") + '</div></div>';
     }
     if(P==="answering") h += '<div class="hwho" style="--tc:' + ST.teams[ST.answering].color + '">🔔 ' + esc(ST.teams[ST.answering].name) + '</div>';
     if(ST.timer) h += '<div class="timer"><div class="tbar"><i id="tfill"></i></div><span id="tnum"></span></div>';
@@ -55,7 +58,7 @@ function hostApp(code, key){
       var v = ST.clue ? ST.clue.v : 100, st = "";
       if(ST.answering===i && P==="answering") st = "🔔";
       else if((ST.locked||[]).indexOf(i)>=0 && ["open","answering"].indexOf(P)>=0) st = "🔒";
-      return '<div class="hteam" style="--tc:' + t.color + '"><div class="hn"><span class="dot"></span>' + (ST.control===i ? "★ " : "") + esc(t.name) + ' <small>' + (t.dev ? "📱" + t.dev : "no device") + ' ' + st + '</small></div>' +
+      return '<div class="hteam" style="--tc:' + t.color + '"><div class="hn"><span class="dot"></span>' + (ST.control===i ? "★ " : "") + esc(t.name) + ' <small>' + (t.dev ? "📱" + t.dev : t.off ? '<b class="offdev">● offline</b>' : "no device") + ' ' + st + '</small></div>' +
         '<div class="hs' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</div><div class="hb">' +
         (P==="open" && (ST.locked||[]).indexOf(i)<0 ? '<button class="btn sm good" data-hb="' + i + '">Buzz</button>' : '') +
         '<button class="btn sm" data-adj="' + i + ',' + v + '">+' + fmtPts(v) + '</button><button class="btn sm" data-adj="' + i + ',' + (-v) + '">−' + fmtPts(v) + '</button>' +

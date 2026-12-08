@@ -2,7 +2,7 @@
    BOARD — the game itself, shown on the ViewBoard. It is the host:
    it owns the game state, judges buzz order, and sends each device its own view.
 ============================================================ */
-var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, selfName:true };
+var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, selfName:true, look:"auto", finishBy:"" };
 var CFG = Object.assign({}, CFG_DEFAULT, store.get("rt_cfg", {}));
 function saveCfg(){ store.set("rt_cfg", CFG); }
 var BUILTIN = window.BUILTIN_SETS || {};
@@ -67,18 +67,28 @@ function newGame(){
   if(!p.cats.length){ toast("That question set has no clues yet. Edit it or pick another one.", "bad"); return false; }
   var teams = [];
   for(var i=0; i<CFG.nTeams; i++) teams.push({ name: cleanName(CFG.teams[i]) || ("Team " + (i+1)), color: TEAM_COLORS[i], score:0 });
-  var cats = p.cats.map(function(C){ return { name:C.name, clues:C.clues.map(function(x){ return { v:x.v, q:x.q, a:x.a, dd:!!x.dd, used:false }; }) }; });
+  var cats = p.cats.map(function(C){ return { name:C.name, clues:C.clues.map(function(x){ return { v:x.v, q:x.q, a:x.a, dd:!!x.dd, img:x.img||"", used:false }; }) }; });
   var forced = cats.some(function(C){ return C.clues.some(function(x){ return x.dd; }); });
   if(!forced && CFG.dd>0) placeDailyDoubles(cats, CFG.dd);
   S = { v:1, set:CFG.set, cats:cats, final: CFG.finalOn ? p.fin : null, teams:teams,
         control: Math.floor(Math.random()*teams.length), phase:"lobby", cur:null, locked:[], buzzes:[], wrongs:[],
         answering:null, result:null, ddTeam:null, wager:null, timer:null, timedOut:false, fin:null,
         opts:{ penalty:CFG.penalty, autoOpen:CFG.autoOpen, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs, selfName:CFG.selfName },
-        started: Date.now() };
-  UNDO = [];
+        started: Date.now(), theme: CFG.look==="auto" ? (p.theme || "classic") : CFG.look, endAt: CFG.finishByDay===new Date().toDateString() ? finishTime(CFG.finishBy) : null, endWarned:false };
+  UNDO = []; PREV_SCORES = null;
+  preloadImages(cats.reduce(function(a, C){ return a.concat(C.clues.map(function(x){ return x.img; })); }, []).concat(S.final ? [S.final.img] : []));
   PEERS.forEach(function(pr){ if(pr.team!=null && pr.team>=teams.length) pr.team = null; });
   return true;
 }
+// "10:40" today -> a timestamp (null if blank or already past)
+function finishTime(hhmm){
+  var m = /^(\d{1,2}):(\d{2})/.exec(hhmm||""); if(!m) return null;
+  var d = new Date(); d.setHours(+m[1], +m[2], 0, 0);
+  return d.getTime() > Date.now() + 60000 ? d.getTime() : null;
+}
+function endLeft(){ return S && S.endAt ? S.endAt - Date.now() : null; }
+function endWarnMs(){ return (S.final ? 5 : 2) * 60000; }   // the final round needs about 5 minutes
+function timeToWrapUp(){ var l = endLeft(); return l!=null && l <= endWarnMs(); }
 function startFinal(){
   S.phase = "final-intro"; S.cur = null; S.timer = null;
   S.fin = { wagers:{}, answers:{}, shown:{}, judged:{}, order:[], showAns:false };
@@ -102,6 +112,8 @@ function act(a, x){
       var C = S.cats[x[0]], k = C && C.clues[x[1]];
       if(!k || k.used) return;
       snap();
+      var tileEl = document.querySelector('[data-pick="' + x[0] + ',' + x[1] + '"]');
+      ZOOM_FROM = tileEl ? tileEl.getBoundingClientRect() : null;
       k.used = true; S.cur = { c:x[0], r:x[1] };
       S.locked = []; S.buzzes = []; S.wrongs = []; S.answering = null; S.result = null; S.wager = null; S.timer = null; S.timedOut = false;
       if(k.dd){ S.phase = "dd-wager"; S.ddTeam = S.control; sfx("dd"); }
@@ -110,12 +122,13 @@ function act(a, x){
     }
     case "open": if(P!=="reading") return; S.phase = "open"; setTimer("open", S.opts.buzzSecs); sfx("open"); break;
     case "buzz": {
-      t = +x; if(!(t>=0 && t<S.teams.length)) return;
+      var ts = (x && x.length) ? x[1] : performance.now();
+      t = (x && x.length) ? +x[0] : +x; if(!(t>=0 && t<S.teams.length)) return;
       if(P==="open" && S.locked.indexOf(t)<0){
-        S.phase = "answering"; S.answering = t; S.buzzes = [{ t:t, ms:0 }]; BUZZ_T0 = performance.now();
-        setTimer("answer", S.opts.answerSecs); sfx("buzz");
+        S.phase = "answering"; S.answering = t; S.buzzes = [{ t:t, ms:0 }]; BUZZ_T0 = ts;
+        setTimer("answer", S.opts.answerSecs); buzzSound(t); flashTeam(S.teams[t].color, S.teams[t].name, "buzzed in!");
       } else if(P==="answering" && S.locked.indexOf(t)<0 && !S.buzzes.some(function(b){ return b.t===t; })){
-        S.buzzes.push({ t:t, ms: Math.round(performance.now() - BUZZ_T0) });   // shown as "then: Team B +0.21s"
+        S.buzzes.push({ t:t, ms: Math.max(0, Math.round(ts - BUZZ_T0)) });   // shown as "then: Team B +0.21s"
       } else return;
       break;
     }
@@ -165,7 +178,7 @@ function act(a, x){
     }
     case "skipToFinal": if(!S.final || ["board","reveal"].indexOf(P)<0) return; snap(); startFinal(); break;
     case "finalWager": if(P!=="final-intro" || !x || !S.teams[x[0]]) return; S.fin.wagers[x[0]] = clamp(x[1], 0, finMax(x[0])); break;
-    case "finalClue": if(P!=="final-intro") return; S.phase = "final-clue"; setTimer("final", S.opts.finalSecs); sfx("final"); break;
+    case "finalClue": if(P!=="final-intro") return; S.phase = "final-clue"; setTimer("final", S.opts.finalSecs); break;
     case "finalAnswer": if(P!=="final-clue" || !x || !S.teams[x[0]]) return; S.fin.answers[x[0]] = String(x[1]||"").slice(0, 140); break;
     case "finalLock":
       if(P!=="final-clue") return;
@@ -182,6 +195,7 @@ function act(a, x){
       break;
     case "finalShowAns": if(P!=="final-judge") return; S.fin.showAns = true; break;
     case "finish": if(P==="end") return; snap(); S.phase = "end"; S.timer = null; S.cur = null; sfx("win"); break;
+    case "finishBy": S.endAt = x ? finishTime(x) : null; S.endWarned = false; if(x && !S.endAt){ toast("That time has already passed", "bad"); return; } break;
     case "again": if(newGame()){ toast("New game with " + esc(CFG.set)); } break;
     default: return;
   }
@@ -194,7 +208,10 @@ function controls(){
   function b(a, label, cls, x, key, prompt){ out.push({ a:a, label:label, cls:cls||"", x:x==null ? null : x, key:key||"", prompt:prompt||null }); }
   switch(P){
     case "lobby": hint = "Teams: scan the code to join. Start when everyone is in."; b("begin", "▶ Start the game", "good", null, "Space"); break;
-    case "board": hint = "★ " + teamName(S.control) + " picks the next clue."; break;
+    case "board":
+      hint = "★ " + teamName(S.control) + " picks the next clue.";
+      if(timeToWrapUp()){ hint = "⏰ Almost out of time!"; if(S.final) b("skipToFinal", "⏰ Go to the final round", "good"); else b("finish", "⏰ Finish & show results", "good"); }
+      break;
     case "reading":
       hint = S.opts.autoOpen ? "Buzzers open by themselves after the reading time." : "Read the clue, then open the buzzers.";
       b("open", "🔔 Open buzzers", "good", null, "Space"); b("reveal", "Skip → show answer", "ghost", null, "R"); break;
@@ -218,7 +235,14 @@ function controls(){
     case "dd-clue":
       hint = teamName(S.ddTeam) + " answers for " + fmtPts(S.wager) + ".";
       b("correct", "✓ Correct  +" + fmtPts(S.wager), "good", null, "C"); b("wrong", "✗ Wrong  −" + fmtPts(S.wager), "bad", null, "W"); break;
-    case "reveal": hint = remainingClues() ? (remainingClues() + " clues left") : (S.final ? "That was the last clue — on to the final round!" : "That was the last clue!"); b("back", remainingClues() || !S.final ? "Back to the board ▶" : "Final round ▶", "good", null, "Space"); break;
+    case "reveal":
+      hint = remainingClues() ? (remainingClues() + " clues left") : (S.final ? "That was the last clue — on to the final round!" : "That was the last clue!");
+      if(timeToWrapUp() && remainingClues()){
+        hint = "⏰ Almost out of time!";
+        if(S.final) b("skipToFinal", "⏰ Go to the final round", "good", null, "Space"); else b("finish", "⏰ Finish & show results", "good", null, "Space");
+        b("back", "Back to the board", "ghost");
+      } else b("back", remainingClues() || !S.final ? "Back to the board ▶" : "Final round ▶", "good", null, "Space");
+      break;
     case "final-intro": {
       var waiting = S.teams.filter(function(_, i){ return S.fin.wagers[i]==null; }).map(function(tm){ return tm.name; });
       hint = waiting.length ? ("Waiting for wagers: " + waiting.join(", ")) : "All wagers are in!";
@@ -244,10 +268,49 @@ function controls(){
 }
 
 /* ---------- network: what each device sees ---------- */
-function devCount(i){ return PEERS.filter(function(p){ return p.role==="team" && p.team===i; }).length; }
+function live(p){ return Date.now() - (p.lastSeen||0) < 5000; }
+function devCount(i){ return PEERS.filter(function(p){ return p.role==="team" && p.team===i && live(p); }).length; }
+var TEAM_SEEN = {};   // teams that have had a device this session (so a missing one shows as "offline", not "no device")
+function devOffline(i){ return !!TEAM_SEEN[i] && devCount(i)===0; }
+// half the round trip (median of recent pings), capped: how long this device's messages take to reach the board
+function oneWay(p){
+  if(!p.rtts || !p.rtts.length) return 0;
+  var s = p.rtts.slice().sort(function(a, b){ return a - b; });
+  return Math.min(300, s[Math.floor(s.length/2)] / 2);
+}
+var HB_SIG = "";
+function heartbeat(){
+  if(!NET) return;
+  var now = performance.now();
+  PEERS.forEach(function(p){
+    if(!p.role) return;
+    p.n = (p.n||0) + 1; p.pings = p.pings || {}; p.pings[p.n] = now;
+    for(var k in p.pings) if(now - p.pings[k] > 10000) delete p.pings[k];
+    NET.send(p.c, { type:"ping", n:p.n });
+    if(Date.now() - p.lastSeen > 20000){ try{ p.c.close(); }catch(e){} }   // gone for good: drop it
+  });
+  if(S){
+    var sig = S.teams.map(function(_, i){ return devCount(i) + (devOffline(i) ? "x" : ""); }).join(",") + "|" + hostOnline();
+    if(sig!==HB_SIG){ HB_SIG = sig; sync(); if(SCREEN==="game") renderGame(); }
+  }
+}
+// buzzes are collected for a moment and ordered by when they were PRESSED (arrival time minus that device's delay)
+var BUZZWIN = null, BUZZ_WINDOW_MS = 150;
+function collectBuzz(t, ts){
+  if(!S || !S.teams[t]) return;
+  if(S.phase==="answering"){ act("buzz", [t, ts]); return; }
+  if(S.phase!=="open" || S.locked.indexOf(t)>=0) return;
+  if(!BUZZWIN) BUZZWIN = { list:[], timer: setTimeout(resolveBuzz, BUZZ_WINDOW_MS) };
+  if(!BUZZWIN.list.some(function(b){ return b.t===t; })) BUZZWIN.list.push({ t:t, ts:ts });
+}
+function resolveBuzz(){
+  var w = BUZZWIN; BUZZWIN = null; if(!w || !S || S.phase!=="open") return;
+  w.list.sort(function(a, b){ return a.ts - b.ts; });
+  w.list.forEach(function(b){ act("buzz", [b.t, b.ts]); });   // the first becomes the answering team, the rest are listed behind it
+}
 function hostOnline(){ return PEERS.some(function(p){ return p.role==="host"; }); }
 function timerInfo(){ return S && S.timer ? { left: timerLeft(), total: S.timer.total, kind: S.timer.kind } : null; }
-function teamsInfo(){ return S.teams.map(function(tm, i){ return { name:tm.name, color:tm.color, score:tm.score, dev:devCount(i) }; }); }
+function teamsInfo(){ return S.teams.map(function(tm, i){ return { name:tm.name, color:tm.color, score:tm.score, dev:devCount(i), off:devOffline(i) }; }); }
 function finInfo(team, full){
   if(!S.fin || !S.final) return null;
   var f = S.fin, P = S.phase, mine = team!=null && S.teams[team];
@@ -266,7 +329,7 @@ function teamView(team){
   var shown = cl && ["reading","open","answering","reveal","dd-clue"].indexOf(P)>=0;
   return { type:"state", role:"team", you:team, phase:P, setName:S.set, teams:teamsInfo(), control:S.control,
     selfName: !!S.opts.selfName && (P==="lobby" || (P==="board" && S.cats.every(function(C){ return C.clues.every(function(x){ return !x.used; }); }))),
-    clue: shown ? { cat:curCat(), v:cl.v, q:cl.q, a: P==="reveal" ? cl.a : null, dd:!!cl.dd } : null,
+    clue: shown ? { cat:curCat(), v:cl.v, q:cl.q, a: P==="reveal" ? cl.a : null, dd:!!cl.dd, img:cl.img||"" } : null, theme:S.theme,
     locked:S.locked, answering:S.answering, buzzes: P==="answering" ? S.buzzes : [], result: P==="reveal" ? S.result : null, wrongs: P==="reveal" ? S.wrongs : [],
     dd: (P==="dd-wager" || P==="dd-clue") ? { team:S.ddTeam, max:ddMax(S.ddTeam), wager:S.wager, cat:curCat(), v: cl ? cl.v : 0 } : null,
     fin: finInfo(team, false), timer: timerInfo() };
@@ -276,7 +339,7 @@ function hostView(){
   var cl = curClue();
   return { type:"state", role:"host", phase:S.phase, setName:S.set, teams:teamsInfo(), control:S.control, room:ROOM.code,
     grid: S.cats.map(function(C){ return { name:C.name, clues:C.clues.map(function(x){ return { v:x.v, used:x.used, dd:x.dd }; }) }; }),
-    clue: cl ? { cat:curCat(), v:cl.v, q:cl.q, a:cl.a, dd:!!cl.dd } : null,
+    clue: cl ? { cat:curCat(), v:cl.v, q:cl.q, a:cl.a, dd:!!cl.dd, img:cl.img||"" } : null, endLeft: endLeft(),
     answering:S.answering, locked:S.locked, buzzes:S.buzzes, result:S.result, wrongs:S.wrongs, ddTeam:S.ddTeam, wager:S.wager,
     fin: finInfo(null, true), controls: controls(), timer: timerInfo(), undo: UNDO.length, hasFinal: !!S.final, left: remainingClues() };
 }
@@ -289,7 +352,7 @@ function startNet(){
   if(NET) return;
   NET = NetHost(function(){ return ROOM.code; }, {
     onStatus: function(s, err){ NETSTAT = { s:s, err:err }; updateNetBits(); },
-    onOpen: function(c){ PEERS.push({ c:c, role:null, dev:null, team:null }); },
+    onOpen: function(c){ PEERS.push({ c:c, role:null, dev:null, team:null, lastSeen:Date.now(), rtts:[], pings:{}, n:0 }); },
     onData: handleMsg,
     onClose: function(c){ PEERS = PEERS.filter(function(p){ return p.c!==c; }); sync(); if(SCREEN==="game") renderGame(); },
     onCodeTaken: function(){ ROOM.code = newCode(4); store.set("rt_code", ROOM.code); if(SCREEN==="game") renderGame(); }
@@ -298,30 +361,37 @@ function startNet(){
 }
 function handleMsg(c, d){
   var p = peerOf(c); if(!p || !d || typeof d!=="object") return;
+  var arrived = performance.now();
+  p.lastSeen = Date.now();
+  if(d.type==="pong"){
+    var sent = p.pings && p.pings[d.n];
+    if(sent!=null){ delete p.pings[d.n]; p.rtts.push(arrived - sent); if(p.rtts.length > 7) p.rtts.shift(); }
+    return;
+  }
   if(d.type==="hello"){
     if(d.role==="host"){
       if(d.key!==ROOM.key){ NET.send(c, { type:"denied", msg:"This host link is out of date. Scan the host code on the board again." }); setTimeout(function(){ try{ c.close(); }catch(e){} }, 800); return; }
       p.role = "host"; toast("🎛 Host remote connected", "cyan");
     } else {
       p.role = "team"; p.dev = String(d.dev||"").slice(0, 20);
-      if(d.team!=null && +d.team>=0 && +d.team<MAX_TEAMS) p.team = +d.team;
+      if(d.team!=null && +d.team>=0 && +d.team<MAX_TEAMS){ p.team = +d.team; TEAM_SEEN[p.team] = true; }
       SYNTH.join();
     }
     sendTo(p); if(SCREEN==="game") renderGame();
     return;
   }
-  if(p.role==="host"){ if(d.type==="act") act(d.a, d.x); else if(d.type==="hello2") sendTo(p); return; }
+  if(p.role==="host"){ if(d.type==="act"){ if(d.a==="buzz") collectBuzz(+d.x, arrived); else act(d.a, d.x); } else if(d.type==="hello2") sendTo(p); return; }
   if(p.role!=="team") return;
   switch(d.type){
     case "claim":
       if(d.team===null){ p.team = null; }
-      else if(S && +d.team>=0 && +d.team<S.teams.length){ p.team = +d.team; }
+      else if(S && +d.team>=0 && +d.team<S.teams.length){ p.team = +d.team; TEAM_SEEN[p.team] = true; }
       sync(); if(SCREEN==="game") renderGame();
       break;
     case "rename":
       if(S && p.team!=null && S.teams[p.team] && teamView(p.team).selfName){ var nm = cleanName(d.name); if(nm){ S.teams[p.team].name = nm; save(); } }
       break;
-    case "buzz": if(S && p.team!=null) act("buzz", p.team); break;
+    case "buzz": if(S && p.team!=null) collectBuzz(p.team, arrived - oneWay(p)); break;
     case "wager":
       if(!S || p.team==null) return;
       if(S.phase==="dd-wager" && S.ddTeam===p.team) act("ddWager", d.amt);
@@ -364,7 +434,36 @@ function renderGame(){
     cats.forEach(function(el){ el.style.fontSize = same + "px"; });
   }
   fitTeamNames();
-  updateTimerUI(); updateNetBits();
+  updateTimerUI(); updateNetBits(); updateEndClock();
+  // --- effects that depend on what just changed
+  if(document.body.getAttribute("data-gtheme")!==S.theme){ document.body.setAttribute("data-gtheme", S.theme); applyGameTheme(S.theme); }
+  var entered = P!==LAST_PHASE; LAST_PHASE = P;
+  if(ZOOM_FROM && (P==="reading" || P==="dd-wager")) zoomFromTile($(".main .cluebox"), ZOOM_FROM);
+  ZOOM_FROM = null;
+  animateScores(S.teams);
+  if(entered && P==="end") confetti(S.teams.map(function(t){ return t.color; }).concat(["#f5c518", "#ffffff", "#ffe27a"]));
+  if(P==="final-clue") playLoop("think", 0.6); else stopLoop();
+}
+var LAST_PHASE = null, ZOOM_FROM = null;
+// the clue grows out of the tile that was picked (like the TV show)
+function zoomFromTile(box, from){
+  if(!box || !from || !from.width) return;
+  var to = box.getBoundingClientRect(); if(!to.width) return;
+  box.style.transformOrigin = "0 0"; box.style.transition = "none";
+  box.style.transform = "translate(" + (from.left - to.left) + "px," + (from.top - to.top) + "px) scale(" + (from.width/to.width) + "," + (from.height/to.height) + ")";
+  box.style.opacity = "0.6";
+  void box.offsetWidth;
+  box.style.transition = "transform .5s cubic-bezier(.2,.8,.25,1), opacity .35s ease-out";
+  box.style.transform = "none"; box.style.opacity = "1";
+}
+function updateEndClock(){
+  var el = $("#endclock"); if(!el) return;
+  var l = endLeft();
+  if(l==null){ el.style.display = "none"; return; }
+  el.style.display = "";
+  var s = Math.max(0, Math.round(l/1000)), m = Math.floor(s/60);
+  el.textContent = "\u23f1 " + m + ":" + ("0" + (s % 60)).slice(-2) + " left";
+  el.className = "topbtn endclock" + (l <= 60000 ? " red" : l <= endWarnMs() ? " warn" : "");
 }
 // team names on the scoreboard: as large as fits on one line in every card (up to ~3.6% of the screen height), one shared size
 function fitTeamNames(){
@@ -378,6 +477,7 @@ function fitTeamNames(){
 function topbarHTML(){
   var hosts = hostOnline();
   return '<div class="top"><div class="brand">RAVEN <b>TRIVIA</b></div><div class="setname">' + esc(S.set) + '</div><div class="sp"></div>' +
+    '<button class="topbtn endclock" id="endclock" data-tb="endclock" title="Finish-by time" style="display:none"></button>' +
     '<button class="topbtn" data-tb="join" title="Join (J)"><span class="netdot ' + NETSTAT.s + '"></span>📱 Join <b class="code">' + ROOM.code + '</b></button>' +
     '<button class="topbtn' + (hosts ? " on" : "") + '" data-tb="host" title="Run the game from an iPad">🎛 Host</button>' +
     '<button class="topbtn" data-tb="undo" title="Undo (U)"' + (UNDO.length ? "" : " disabled") + '>↶</button>' +
@@ -418,7 +518,7 @@ function scoresHTML(){
     return '<button class="team ' + cls.join(" ") + '" data-team="' + i + '" style="--tc:' + t.color + '">' +
       '<div class="tname">' + (S.control===i && ["board","reveal","lobby"].indexOf(P)>=0 ? '<span class="star">★</span>' : '') + esc(t.name) + '</div>' +
       '<div class="tscore' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</div>' +
-      '<div class="tmeta">' + (dev ? '<span class="dev">📱' + (dev>1 ? "×" + dev : "") + '</span>' : '<span class="nodev">no device</span>') + (tag ? ' <span class="tag">' + tag + '</span>' : '') + '</div></button>';
+      '<div class="tmeta">' + (dev ? '<span class="dev">📱' + (dev>1 ? "×" + dev : "") + '</span>' : devOffline(i) ? '<span class="offdev">● offline</span>' : '<span class="nodev">no device</span>') + (tag ? ' <span class="tag">' + tag + '</span>' : '') + '</div></button>';
   }).join("") + '</div>';
 }
 function gridHTML(){
@@ -451,7 +551,8 @@ function clueHTML(){
     else lines.push('<span class="res">' + (S.timedOut ? "⏰ Time's up — nobody buzzed" : "Nobody got it") + '</span>');
     status = '<div class="answer-label">ANSWER</div><div class="answer-text">' + esc(cl.a || "(no answer written)") + '</div><div class="results">' + lines.join("") + '</div>';
   }
-  return '<div class="cluebox ph-' + P + '"><div class="clue-head">' + head + '</div><div class="clue-text">' + esc(cl.q) + '</div>' + status + '</div>';
+  return '<div class="cluebox ph-' + P + (cl.img ? " haspic" : "") + '"><div class="clue-head">' + head + '</div>' +
+    (cl.img ? '<div class="clue-body"><div class="clue-pic">' + imgTag(cl.img) + '</div><div class="clue-text">' + esc(cl.q) + '</div></div>' : '<div class="clue-text">' + esc(cl.q) + '</div>') + status + '</div>';
 }
 function ddHTML(){
   var cl = curClue();
@@ -467,7 +568,8 @@ function finalHTML(){
       '<div class="chips">' + S.teams.map(function(t, i){ return '<span class="fchip' + (f.wagers[i]!=null ? " ok" : "") + '" style="--tc:' + t.color + '">' + (f.wagers[i]!=null ? "✓ " : "… ") + esc(t.name) + '</span>'; }).join("") + '</div></div>';
   }
   if(P==="final-clue"){
-    return '<div class="cluebox"><div class="clue-head"><span class="cat">FINAL · ' + esc(S.final.cat) + '</span><span class="val">Write your answer on your device</span></div><div class="clue-text">' + esc(S.final.q) + '</div>' + timerHTML() +
+    return '<div class="cluebox' + (S.final.img ? " haspic" : "") + '"><div class="clue-head"><span class="cat">FINAL · ' + esc(S.final.cat) + '</span><span class="val">Write your answer on your device</span></div>' +
+      (S.final.img ? '<div class="clue-body"><div class="clue-pic">' + imgTag(S.final.img) + '</div><div class="clue-text">' + esc(S.final.q) + '</div></div>' : '<div class="clue-text">' + esc(S.final.q) + '</div>') + timerHTML() +
       '<div class="chips">' + S.teams.map(function(t, i){ return '<span class="fchip' + (f.answers[i] ? " ok" : "") + '" style="--tc:' + t.color + '">' + (f.answers[i] ? "✓ " : "✎ ") + esc(t.name) + '</span>'; }).join("") + '</div></div>';
   }
   // judging
@@ -484,11 +586,21 @@ function endHTML(){
   var order = S.teams.map(function(_, i){ return i; }).sort(function(a, b){ return S.teams[b].score - S.teams[a].score; });
   var top = S.teams[order[0]].score, winners = order.filter(function(i){ return S.teams[i].score===top; });
   var title = winners.length>1 ? ("It's a tie! " + winners.map(teamName).join(" & ")) : (teamName(winners[0]) + " wins!");
-  var place = 0, last = null;
-  return '<div class="cluebox endbox"><div class="trophy">🏆</div><div class="wintitle">' + esc(title) + '</div><ol class="rank">' + order.map(function(i, k){
-    if(S.teams[i].score!==last){ place = k + 1; last = S.teams[i].score; }
-    return '<li style="--tc:' + S.teams[i].color + '"><span class="pl">' + place + '</span><span class="rn">' + esc(teamName(i)) + '</span><span class="rs' + (S.teams[i].score<0 ? " neg" : "") + '">' + fmtPts(S.teams[i].score) + '</span></li>';
-  }).join("") + '</ol></div>';
+  // places with ties: equal scores share a place
+  var places = [], place = 0, last = null;
+  order.forEach(function(i, k){ if(S.teams[i].score!==last){ place = k + 1; last = S.teams[i].score; } places.push(place); });
+  function step(k, slot){
+    if(k>=order.length) return '<div class="pod empty"></div>';
+    var i = order[k], t = S.teams[i], pl = places[k];
+    return '<div class="pod p' + slot + '" style="--tc:' + t.color + '"><div class="podname">' + esc(t.name) + '</div><div class="podscore' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</div>' +
+      '<div class="podblock"><span>' + pl + '</span></div></div>';
+  }
+  var rest = order.slice(3).map(function(i, k){
+    var t = S.teams[i];
+    return '<li style="--tc:' + t.color + '"><span class="pl">' + places[k+3] + '</span><span class="rn">' + esc(t.name) + '</span><span class="rs' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</span></li>';
+  }).join("");
+  return '<div class="cluebox endbox"><div class="wintitle">🏆 ' + esc(title) + '</div><div class="podium">' + step(1, 2) + step(0, 1) + step(2, 3) + '</div>' +
+    (rest ? '<ol class="rank">' + rest + '</ol>' : '') + '</div>';
 }
 function lobbyHTML(){
   return '<div class="lobby"><div class="qrbox">' + qrSvg(joinURL()) + '</div><div class="lobbytext"><div class="ltitle">Join the game!</div>' +
@@ -507,11 +619,16 @@ function updateTimerUI(){
 }
 function boardTick(){
   if(!S || SCREEN!=="game") return;
-  updateTimerUI();
+  updateTimerUI(); updateEndClock();
+  if(timeToWrapUp() && !S.endWarned && ["end","final-intro","final-clue","final-judge"].indexOf(S.phase)<0){
+    S.endWarned = true; store.set("rt_game", S); sfx("dd");
+    toast("⏰ " + Math.max(1, Math.round(endLeft()/60000)) + " minutes left — " + (S.final ? "time to go to the final round." : "time to wrap up."), "bad", 6000);
+    sync(); renderGame();
+  }
   if(!S.timer) return;
   var left = timerLeft(), sec = Math.ceil(left/1000);
   if(left>0){
-    if(S.timer.kind==="final" && sec<=10 && sec!==lastTickSec){ lastTickSec = sec; SYNTH.tick(); }
+    if((S.timer.kind==="open" || S.timer.kind==="answer") && sec<=5 && sec!==lastTickSec && soundOn()){ lastTickSec = sec; SYNTH.tick(); }
     return;
   }
   lastTickSec = -1;
@@ -573,6 +690,7 @@ function openMenu(){
     (P!=="end" ? '<button class="btn" data-mn="finish">🏁 End the game now (show results)</button>' : '') +
     '<button class="btn" data-mn="again">↻ Restart this set from zero</button>' +
     '<button class="btn" data-mn="setup">⚙ Back to setup (this game stays saved)</button>' +
+    '<button class="btn" data-mn="finish-by">⏱ ' + (S.endAt ? "Change or clear the finish-by time" : "Set a finish-by time") + '</button>' +
     '<button class="btn" data-mn="theme">🌓 Light / dark</button>' +
     '<button class="btn ghost" data-m="close">Close</button></div><p class="dim small">Keys: Space = main button · C correct · W wrong · R show answer · U undo · 1–8 buzz for a team · J join · F full screen</p>');
   $$("[data-mn]", m).forEach(function(el){
@@ -583,8 +701,17 @@ function openMenu(){
       else if(w==="again") confirmBox("Restart from zero?", "Every score goes back to 0 and the board is reset.", "Restart", function(){ act("again"); });
       else if(w==="setup") renderSetup();
       else if(w==="theme"){ toggleTheme(); }
+      else if(w==="finish-by") askFinishBy();
     };
   });
+}
+function askFinishBy(){
+  var cur = S.endAt ? new Date(S.endAt) : null;
+  var val = cur ? ("0" + cur.getHours()).slice(-2) + ":" + ("0" + cur.getMinutes()).slice(-2) : "";
+  var m = modal('<h2>⏱ Finish-by time</h2><p class="dim">The board counts down to this time and tells you when it\'s time for the final round (5 minutes before, or 2 minutes if there\'s no final).</p>' +
+    '<input type="time" id="fbIn" class="bigin" value="' + val + '"><div class="row"><button class="btn good" id="fbOk">Set</button><button class="btn" id="fbClear">No time limit</button><button class="btn ghost" data-m="close">Cancel</button></div>');
+  $("#fbOk", m).onclick = function(){ var v = $("#fbIn", m).value; closeModal(); act("finishBy", v || null); };
+  $("#fbClear", m).onclick = function(){ closeModal(); act("finishBy", null); };
 }
 function confirmBox(title, sub, okLabel, cb){
   var m = modal('<h2>' + esc(title) + '</h2><p>' + esc(sub) + '</p><div class="row"><button class="btn bad" id="cfOk">' + esc(okLabel) + '</button><button class="btn ghost" data-m="close">Cancel</button></div>');
@@ -597,14 +724,14 @@ function boardClick(e){
   if((el = e.target.closest("[data-pick]"))){ var p = el.getAttribute("data-pick").split(","); act("pick", [+p[0], +p[1]]); return; }
   if((el = e.target.closest("[data-team]"))){
     var i = +el.getAttribute("data-team");
-    if(S.phase==="open" && S.locked.indexOf(i)<0){ act("buzz", i); return; }   // a team without a device
+    if(S.phase==="open" && S.locked.indexOf(i)<0){ collectBuzz(i, performance.now()); return; }   // a team without a device
     teamMenu(i); return;
   }
   if((el = e.target.closest("[data-tb]"))){
     var w = el.getAttribute("data-tb");
     if(w==="join") openJoin(); else if(w==="host") openHostPair(); else if(w==="undo") act("undo");
     else if(w==="sound"){ store.set("rt_sound", !soundOn()); renderGame(); }
-    else if(w==="fs") toggleFullscreen(); else if(w==="menu") openMenu();
+    else if(w==="fs") toggleFullscreen(); else if(w==="menu") openMenu(); else if(w==="endclock") askFinishBy();
   }
 }
 function boardKey(e){
@@ -614,7 +741,7 @@ function boardKey(e){
   var bs = controls().btns, b = null;
   for(var i=0;i<bs.length;i++) if(bs[i].key===want){ b = bs[i]; break; }
   if(b){ e.preventDefault(); runControl(b); return; }
-  if(/^[1-8]$/.test(k) && S.phase==="open"){ act("buzz", +k - 1); return; }
+  if(/^[1-8]$/.test(k) && S.phase==="open"){ collectBuzz(+k - 1, performance.now()); return; }
   if(want==="U" || ((e.ctrlKey || e.metaKey) && k==="z")){ e.preventDefault(); act("undo"); return; }
   if(want==="F") toggleFullscreen();
   if(want==="J") openJoin();

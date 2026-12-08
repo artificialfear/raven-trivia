@@ -16,13 +16,16 @@ function teamApp(code){
   document.body.className = "teammode";
   var ST = null, STATUS = { s:"wait", msg:"Connecting…" };
   var myTeam = store.get("rt_team_" + code, null);
-  var earlyUntil = 0, pending = false, lastBodyKey = "", timerRecv = 0, sentFinal = "", lastPhase = "";
+  var earlyUntil = 0, pending = false, lastBodyKey = "", timerRecv = 0, sentFinal = "", lastPhase = "", lastHeard = Date.now(), curTheme = null;
   var net = NetClient(code, {
     onStatus: function(s, msg){ STATUS = { s:s, msg:msg }; renderConn(); },
     onOpen: function(){ net.send({ type:"hello", role:"team", dev:deviceId(), team:myTeam }); },
     onData: function(d){
+      lastHeard = Date.now();
+      if(d && d.type==="ping"){ net.send({ type:"pong", n:d.n }); return; }
       if(!d || d.type!=="state") return;
       var prev = ST; ST = d; timerRecv = Date.now();
+      if(ST.theme!==curTheme){ curTheme = ST.theme; applyGameTheme(ST.theme); }
       if(ST.you!=null && ST.you!==myTeam){ myTeam = ST.you; store.set("rt_team_" + code, myTeam); }
       if(prev && prev.phase!==ST.phase) pending = false;
       if(ST.phase!==lastPhase){ onPhase(prev); lastPhase = ST.phase; }
@@ -30,11 +33,13 @@ function teamApp(code){
     }
   });
   keepAwake();
+  // the board pings every 1.5 s; if it goes quiet while we think we're connected, dial again
+  setInterval(function(){ if(net.isOpen() && Date.now() - lastHeard > 6000){ lastHeard = Date.now(); net.reconnect(); } }, 1000);
   $("#app").innerHTML = '<div class="tapp"><div class="thead" id="thead"></div><div class="tbody" id="tbody"></div><div class="tfoot" id="tfoot"></div></div>';
 
   function onPhase(prev){
     var P = ST.phase, me = ST.you;
-    if(P==="answering" && ST.answering===me) SYNTH.buzz();
+    if(P==="answering" && ST.answering===me) buzzSound(me);
     if(P==="dd-wager" && ST.dd && ST.dd.team===me) SYNTH.dd();
     if(P==="final-intro") SYNTH.final();
     if(P==="open") SYNTH.open();
@@ -61,7 +66,7 @@ function teamApp(code){
     return '<div class="stand">' + ST.teams.map(function(t, i){ return '<span class="schip' + (i===ST.you ? " me" : "") + '" style="--tc:' + t.color + '">' + esc(t.name) + ' <b>' + fmtPts(t.score) + '</b></span>'; }).join("") + '</div>';
   }
   function clueCard(c){
-    return '<div class="tclue"><div class="tch"><span>' + esc(c.cat) + '</span><b>' + (ST.phase==="dd-clue" || (c.dd && ST.dd) ? "Daily Double" : fmtPts(c.v)) + '</b></div><div class="tcq">' + esc(c.q) + '</div>' +
+    return '<div class="tclue"><div class="tch"><span>' + esc(c.cat) + '</span><b>' + (ST.phase==="dd-clue" || (c.dd && ST.dd) ? "Daily Double" : fmtPts(c.v)) + '</b></div>' + (c.img ? imgTag(c.img, "tpic") : '') + '<div class="tcq">' + esc(c.q) + '</div>' +
       (c.a ? '<div class="tca"><small>ANSWER</small>' + esc(c.a) + '</div>' : '') + '</div>';
   }
   function timerBar(){ return ST.timer ? '<div class="timer"><div class="tbar"><i id="tfill"></i></div><span id="tnum"></span></div>' : ''; }

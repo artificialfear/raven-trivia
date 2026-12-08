@@ -7,7 +7,10 @@ Point a new session at this file to pick up where the last one left off. README.
 - Repo: artificialfear/raven-trivia, served by GitHub Pages at https://artificialfear.github.io/raven-trivia/ from index.html.
 - Named "Raven Trivia" rather than anything with "Jeopardy" in it, since that's a trademark and Mat shares tools with other directors.
 
-## Current state (v1.0.2)
+## Current state (v1.1.0)
+- v1.1.0 adds: fair buzzing (latency compensation), heartbeat + offline dots + client watchdog reconnect, finish-by timer, clue zoom, buzz flash, score count-up/floating deltas, podium + confetti, winter theme (snow on board and iPads), picture clues (column F), original sounds (think loop, DD sting, horn, per-team buzz pitches, last-5-second ticks), fonts inlined.
+- Rollout: v1.1 was previewed at /beta/ on main (beta/index.html + beta/sounds) while v1.0.2 stayed live at the root. When Mat approves, build to the root, delete beta/, and add a `Theme: Winter` row (column A) plus an `Image` header in F1 to the Winter Reward Day tab of his Raven Trivia Questions sheet.
+
 - Built and tested end to end; nothing half-finished.
 - Board (ViewBoard) hosts; team devices join with ?join=CODE (QR on the board); teacher's host remote with ?host=CODE&key=KEY.
 - Classic buzz-in: buzzers locked until the host opens them (or auto after a reading time), early buzz = 0.8 s device lockout, first arrival at the board wins, wrong answer = lose points (toggle) + locked out + buzzers reopen for the rest.
@@ -23,6 +26,12 @@ Point a new session at this file to pick up where the last one left off. README.
 - Repo name artificialfear/raven-trivia.
 
 ## Technical notes
+- Fair buzzing: board pings every peer each 1.5 s (`heartbeat()`); pong round trips (last 7) → `oneWay(p)` = median/2, capped at 300 ms. Team buzzes go to `collectBuzz(t, arrival - oneWay)`; the first buzz opens a 150 ms window (`BUZZ_WINDOW_MS`), then `resolveBuzz()` sorts by corrected time and calls `act("buzz", [team, ts])` for each (first wins, rest are listed with ms behind). Board taps, 1–8 keys and host-remote buzzes use the same path with no correction.
+- Liveness: a peer is live if heard from in the last 5 s; `devCount` counts live peers only; `TEAM_SEEN` (memory) makes a missing device show "offline" instead of "no device". Peers silent for 20 s are closed. Team/host clients reconnect themselves if they hear nothing for 6 s (`NetClient.reconnect()`).
+- Finish-by: `S.endAt` (timestamp). CFG.finishBy is only used if CFG.finishByDay is today. Warning fires once (`S.endWarned`) at 5 min (2 without a final).
+- Effects live in src/fx.js. The think track is WAV (MP3 adds a gap at the loop seam); regenerate sounds with tools/make_sounds.py.
+- Theme: parseSet returns `theme` from a `Theme: X` cell in column A (or `# Theme: X`); `S.theme`; body class `theme-winter` + #snow layer; team view gets `theme` too.
+- Pictures: column F / 6th cell → `imgURL()` (Drive share links → drive.google.com/thumbnail?id=…&sz=w1600). Preloaded at game start.
 - Single-file build: build.py inlines lib/peerjs.min.js, lib/qrcode.js, src/*.js and sets/*.txt into index.html. Sounds stay in sounds/ with ?v=content-hash cache busting.
 - All state changes go through `act(a, x)` in board.js. `controls()` returns the buttons for the current phase; the board's control bar AND the host remote both render from it, so a new action only needs adding there once.
 - Phases: lobby → board → reading → open → answering → reveal (→ board), dd-wager → dd-clue → reveal, final-intro → final-clue → final-judge → end.

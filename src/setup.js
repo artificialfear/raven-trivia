@@ -40,7 +40,8 @@ function openSheetPanel(){
     '<p>Keep your sets in a Google Sheet and every board (and anyone you share the link with) gets the latest version.</p>' +
     '<ol><li>In the sheet: <b>Share → General access → “Anyone with the link” → Viewer</b>.</li>' +
     '<li>Make a tab named <b>Game Sets</b>: type <b>Game Sets</b> in A1 and list the tabs to load under it, one per row.</li>' +
-    '<li>Each game gets its own tab: <b>A</b> Category, <b>B</b> Points, <b>C</b> Clue, <b>D</b> Answer, <b>E</b> DD (optional). A header row is fine. Leave Points blank to number them 100, 200, 300…</li>' +
+    '<li>Each game gets its own tab: <b>A</b> Category, <b>B</b> Points, <b>C</b> Clue, <b>D</b> Answer, <b>E</b> DD (optional), <b>F</b> Picture link (optional). A header row is fine. Leave Points blank to number them 100, 200, 300…</li>' +
+    '<li>For the winter look, add a row with <b>Theme: Winter</b> in column A.</li>' +
     '<li>For the final round, put <b>Final</b> in column A, the final category in column B, then the clue and answer.</li>' +
     '<li>Paste the sheet\'s link here and tap <b>Connect</b>. After you edit the sheet, tap <b>↻ Sync</b>.</li></ol>' +
     '<div class="row"><input type="text" id="sheetUrl" style="flex:1" placeholder="https://docs.google.com/spreadsheets/d/…" value="' + esc(SHEET.url||"") + '"></div>' +
@@ -67,6 +68,8 @@ var SET_TEMPLATE = [
   "# One clue per line:  Category | Points | Clue | Answer",
   "# Leave Points empty to number them 100, 200, 300…  Add | DD after the answer to force a Daily Double.",
   "# Final round:  Final: Category name | | Clue | Answer",
+  "# Picture:  Category | Points | Clue | Answer | | https://picture-link   (Google Drive links work if the file is shared)",
+  "# Theme: Winter     (or classic)",
   "# You can also paste rows straight from Google Sheets or Excel (columns A–D).",
   "Dynamics | 100 | What does forte (f) mean? | Loud",
   "Dynamics | 200 | What does piano (p) mean? | Soft",
@@ -83,7 +86,7 @@ function openEditor(mode){
   if(mode==="copy") text = text.replace(/^#\s*Set:.*\n?/im, "");
   var m = modal('<h2>' + (mode==="edit" ? "✏️ Edit set" : mode==="copy" ? "⧉ Copy set to edit" : "＋ New set") + '</h2>' +
     '<div class="row"><label style="min-width:60px">Name</label><input type="text" id="edName" maxlength="60" style="flex:1" value="' + esc(name) + '"></div>' +
-    '<p class="dim small">One clue per line: <b>Category | Points | Clue | Answer</b>. Leave Points empty to number them by order. Final round: <b>Final: Category | | Clue | Answer</b>. Add <b>| DD</b> at the end to force a Daily Double. Pasting rows from Google Sheets works too.</p>' +
+    '<p class="dim small">One clue per line: <b>Category | Points | Clue | Answer</b>. Leave Points empty to number them by order. Final round: <b>Final: Category | | Clue | Answer</b>. Add <b>| DD</b> after the answer to force a Daily Double, and a picture link after that (<b>| | https://…</b>) to show a picture with the clue. A line <b>Theme: Winter</b> gives the set the winter look. Pasting rows from Google Sheets works too.</p>' +
     '<textarea id="edText" spellcheck="false" wrap="off">' + esc(text) + '</textarea>' +
     '<div class="dim" id="edSum"></div><div id="edWarn" class="warnlist"></div>' +
     '<div class="row wrap"><button class="btn good" id="edSave">Save</button>' + (mode==="edit" ? '<button class="btn bad" id="edDel">Delete set</button>' : '') + '<button class="btn ghost" data-m="close">Cancel</button></div>' +
@@ -128,6 +131,7 @@ function openHowTo(){
 
 function renderSetup(){
   SCREEN = "setup";
+  stopLoop(); setSnow(false); document.body.removeAttribute("data-gtheme"); THEMES.forEach(function(x){ document.body.classList.remove("theme-" + x); }); LAST_PHASE = null;
   var names = allSetNames(), src = setSource(CFG.set), p = parseSet(setText(CFG.set));
   function opt(v, l, sel){ return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + '>' + esc(l) + '</option>'; }
   var groups = [["sheet","📄 Google Sheet"],["mine","✏️ My sets (this device)"],["builtin","⭐ Built-in"]].map(function(g){
@@ -163,6 +167,8 @@ function renderSetup(){
       '<label>Time to answer</label>' + sel("optAns", [5,10,15,20,0], CFG.answerSecs, secs) +
       '<label>Final round</label>' + (p.fin ? sel("optFin", ["1","0"], CFG.finalOn ? "1" : "0", function(v){ return v==="1" ? "On" : "Off"; }) : '<span class="dim">This set has no final clue</span>') +
       '<label>Final answer time</label>' + sel("optFinT", [30,45,60,90,120], CFG.finalSecs, secs) +
+      '<label>Look</label>' + sel("optLook", ["auto","classic","winter"], CFG.look, function(v){ return v==="auto" ? "From the question set" + (p.theme && p.theme!=="classic" ? " (" + p.theme + ")" : " (classic)") : v==="winter" ? "\u2744 Winter" : "Classic"; }) +
+      '<label>Finish by</label><div class="row" style="margin:0"><input type="time" id="optFinish" value="' + esc(CFG.finishByDay===new Date().toDateString() ? CFG.finishBy : "") + '"><span class="dim small">optional \u2014 the board counts down and tells you when to start the final round</span></div>' +
     '</div></div></div>' +
     '<div class="startrow"><button class="btn huge good" id="startBtn"' + (p.cats.length ? '' : ' disabled') + '>▶ NEW GAME</button></div>' +
     '<footer class="dim small">Raven Trivia v' + esc(window.APP_VERSION) + ' · made by Mat Graham for Raven Band · <a href="#" id="howLink">How it works</a></footer></div>';
@@ -188,6 +194,8 @@ function renderSetup(){
   on("optAns", "change", function(e){ CFG.answerSecs = +e.target.value; saveCfg(); });
   on("optFin", "change", function(e){ CFG.finalOn = e.target.value==="1"; saveCfg(); });
   on("optFinT", "change", function(e){ CFG.finalSecs = +e.target.value; saveCfg(); });
+  on("optLook", "change", function(e){ CFG.look = e.target.value; saveCfg(); });
+  on("optFinish", "change", function(e){ CFG.finishBy = e.target.value; CFG.finishByDay = new Date().toDateString(); saveCfg(); });
   on("howLink", "click", function(e){ e.preventDefault(); openHowTo(); });
   on("startBtn", "click", function(){
     getAC();   // unlock sound with this tap

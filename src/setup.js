@@ -166,7 +166,7 @@ function renderSetup(){
       '<label>Final answer time</label>' + sel("optFinT", [30,45,60,90,120], CFG.finalSecs, secs) +
     '</div></div></div>' +
     '<div class="startrow"><button class="btn huge good" id="startBtn"' + (p.cats.length ? '' : ' disabled') + '>▶ NEW GAME</button></div>' +
-    '<footer class="dim small">Raven Trivia v' + esc(window.APP_VERSION) + ' · made by Mat Graham for Raven Band · <a href="#" id="howLink">How it works</a></footer></div>';
+    '<footer class="dim small">Raven Trivia v' + esc(window.APP_VERSION) + ' · made by Mr. Graham for LYP · <a href="#" id="howLink">How it works</a></footer></div>';
 
   function on(id, ev, fn){ var el = $("#" + id); if(el) el.addEventListener(ev, fn); }
   on("themeBtn", "click", toggleTheme);

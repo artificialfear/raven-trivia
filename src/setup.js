@@ -24,7 +24,8 @@ function syncSheet(quiet){
         SHEET.sets = sets; SHEET.order = names.filter(function(n){ return sets[n]!=null; }); SHEET.synced = Date.now();
         SHEET.error = missing.length ? ("Tab" + (missing.length>1 ? "s" : "") + " not found: " + missing.join(", ")) : "";
         store.set("rt_sheet", SHEET);
-        if(!setSource(CFG.set)) CFG.set = allSetNames()[0] || "";
+        // a browser where nobody has picked a set yet starts on the sheet's first set
+        if(!setSource(CFG.set) || (!CFG.setChosen && SHEET.order.length)){ CFG.set = SHEET.order[0] || allSetNames()[0] || ""; saveCfg(); }
         if(!quiet) toast("📄 Synced " + plural(SHEET.order.length, "set") + " from your Google Sheet", "good");
         return true;
       });
@@ -177,7 +178,7 @@ function renderSetup(){
   on("themeBtn", "click", toggleTheme);
   on("fsBtn", "click", toggleFullscreen);
   on("resumeBtn", "click", function(){ startNet(); renderGame(); });
-  on("setSel", "change", function(e){ CFG.set = e.target.value; saveCfg(); renderSetup(); });
+  on("setSel", "change", function(e){ CFG.set = e.target.value; CFG.setChosen = true; saveCfg(); renderSetup(); });
   on("editSet", "click", function(){ openEditor("edit"); });
   on("copySet", "click", function(){ openEditor("copy"); });
   on("newSet", "click", function(){ openEditor("new"); });

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.4 — December 8, 2026
+- Footer credit now reads "made by Mr. Graham for LYP".
+
 ## 1.0.3 — December 8, 2026
 - Every browser now connects to the Raven Trivia Questions Google Sheet by default, so the Winter Reward Day set is there without any setup.
 

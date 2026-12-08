@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2 — December 8, 2026
+- Team names on the scoreboard are much larger (up to about the size of the scores) and shrink only as much as needed to fit long names on one line.
+
 ## 1.0.1 — December 7, 2026
 - Category names on the board are much larger: each one now fills its header box (all headers share one size so the row stays even), instead of staying at a small fixed size.
 

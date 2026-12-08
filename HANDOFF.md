@@ -7,7 +7,7 @@ Point a new session at this file to pick up where the last one left off. README.
 - Repo: artificialfear/raven-trivia, served by GitHub Pages at https://artificialfear.github.io/raven-trivia/ from index.html.
 - Named "Raven Trivia" rather than anything with "Jeopardy" in it, since that's a trademark and Mat shares tools with other directors.
 
-## Current state (v1.0.1)
+## Current state (v1.0.2)
 - Built and tested end to end; nothing half-finished.
 - Board (ViewBoard) hosts; team devices join with ?join=CODE (QR on the board); teacher's host remote with ?host=CODE&key=KEY.
 - Classic buzz-in: buzzers locked until the host opens them (or auto after a reading time), early buzz = 0.8 s device lockout, first arrival at the board wins, wrong answer = lose points (toggle) + locked out + buzzers reopen for the rest.
@@ -31,7 +31,7 @@ Point a new session at this file to pick up where the last one left off. README.
 - Host remote is protected by a 6-letter key in its URL (rt_key). It's a classroom-level guard, not real security: the key is in the URL and in the board's localStorage. "New host link" on the board rotates it.
 - localStorage keys (board): rt_cfg, rt_sets, rt_sheet, rt_game, rt_code, rt_key, rt_theme, rt_sound. Devices: rt_dev, rt_team_<CODE>.
 - ViewBoard-safe CSS: no 4/8-digit hex colors, no `inset:`, no bare aspect-ratio. JS avoids `?.` and `??`.
-- Fonts load from Google Fonts with system fallbacks (same as Grudgeball). Category headers are sized by fitInBox() in core.js (binary search against the header box's real height and width, then one shared size for the whole row); the board re-renders once document.fonts.ready resolves so Oswald's metrics are used. Don't size them with fitText(): Oswald's tall glyphs make scrollHeight exceed clientHeight and it shrinks to the minimum.
+- Fonts load from Google Fonts with system fallbacks (same as Grudgeball). Category headers are sized by fitInBox() in core.js (binary search against the header box's real height and width, then one shared size for the whole row); the board re-renders once document.fonts.ready resolves so Oswald's metrics are used. Scoreboard team names use fitTeamNames() in board.js (one shared size, single line, max ~3.6% of screen height). Don.t size headers with fitText(): Oswald's tall glyphs make scrollHeight exceed clientHeight and it shrinks to the minimum.
 - To screenshot with the real fonts in a sandbox that can't reach Google Fonts, npm pack @fontsource/oswald and @fontsource/atkinson-hyperlegible and fulfill the font requests from those files with Playwright's page.route.
 
 ## Tests

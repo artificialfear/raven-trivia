@@ -363,7 +363,17 @@ function renderGame(){
     var same = Math.min.apply(null, sizes);   // one size for every header so the row looks even
     cats.forEach(function(el){ el.style.fontSize = same + "px"; });
   }
+  fitTeamNames();
   updateTimerUI(); updateNetBits();
+}
+// team names on the scoreboard: as large as fits on one line in every card (up to ~3.6% of the screen height), one shared size
+function fitTeamNames(){
+  var names = $$(".team .tname"); if(!names.length) return;
+  var maxPx = Math.max(16, Math.min(40, Math.round(window.innerHeight * 0.036)));
+  function fits(px){ names.forEach(function(el){ el.style.fontSize = px + "px"; }); return names.every(function(el){ return el.scrollWidth <= el.clientWidth + 1; }); }
+  var lo = 12, hi = maxPx, best = 12;
+  while(lo <= hi){ var mid = Math.floor((lo + hi) / 2); if(fits(mid)){ best = mid; lo = mid + 1; } else hi = mid - 1; }
+  fits(best);
 }
 function topbarHTML(){
   var hosts = hostOnline();

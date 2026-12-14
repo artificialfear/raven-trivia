@@ -39,6 +39,7 @@ try:
         board.goto(BASE + "?" + Q); board.wait_for_selector("#startBtn")
         board.click("#tMinus")   # 3 teams
         board.fill("[data-tn='0']", "Trumpets"); board.fill("[data-tn='1']", "Clarinets"); board.fill("[data-tn='2']", "Percussion")
+        board.select_option("#optPick", "correct")   # main flow uses the TV-show rule; "turns" is checked below
         board.screenshot(path=SHOTS + "/01-setup.png")
         board.click("#startBtn")
         board.wait_for_function("NETSTAT.s==='ready'", timeout=15000)
@@ -140,6 +141,15 @@ try:
         check(board.evaluate("S.teams[2].score") == before - mx, "missed Daily Double loses the wager")
         board.keyboard.press("Space")
 
+        # "teams take turns": the pick moves on after every clue, even when nobody gets it
+        board.evaluate("S.opts.pickRule='turns'; S.control=0; S.cats.forEach(function(C){C.clues.forEach(function(x){x.dd=false})}); save()")
+        nxt = board.evaluate("(function(){for(var c=0;c<S.cats.length;c++)for(var r=0;r<S.cats[c].clues.length;r++)if(!S.cats[c].clues[r].used)return [c,r];})()")
+        board.evaluate("([c,r])=>{act('pick',[c,r]); act('open'); act('buzz',0); act('wrong'); act('reveal'); act('back')}", nxt)
+        check(board.evaluate("S.control") == 1, "take turns: after a missed clue the pick moves from Team 1 to Team 2")
+        nxt = board.evaluate("(function(){for(var c=0;c<S.cats.length;c++)for(var r=0;r<S.cats[c].clues.length;r++)if(!S.cats[c].clues[r].used)return [c,r];})()")
+        board.evaluate("([c,r])=>{act('pick',[c,r]); act('open'); act('buzz',2); act('correct'); act('back')}", nxt)
+        check(board.evaluate("S.control") == 2, "take turns: a correct answer by Team 3 doesn't jump the order (Team 2 -> Team 3 by turn)")
+        board.evaluate("S.opts.pickRule='correct'; save()")
         # final round
         board.evaluate("S.teams[0].score=1000; S.teams[1].score=-200; S.teams[2].score=600; save()")
         board.evaluate("act('skipToFinal')")

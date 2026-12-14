@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 — December 14, 2026
+- **Who picks next:** new setup option. "Take turns" (the new default) moves the ★ to the next team after every clue; "Last correct answer" is the TV-show rule.
+- Shorter option labels on the setup screen so nothing gets cut off.
+
 ## 1.0.4 — December 8, 2026
 - Footer credit now reads "made by Mr. Graham for LYP".
 

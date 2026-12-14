@@ -28,8 +28,10 @@ button{font-family:inherit}
 .dim{color:var(--dim)} .small{font-size:13px}
 .sp{flex:1}
 .row{display:flex;gap:10px;align-items:center;margin:10px 0} .row.wrap{flex-wrap:wrap}
-input[type=text],input[type=number],select,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
+input[type=text],input[type=number],input[type=time],select,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)}
+input[type=time]{min-width:140px;color-scheme:dark}
+[data-theme="light"] input[type=time]{color-scheme:light}
 select{max-width:100%}
 
 /* ---------- buttons ---------- */
@@ -3140,7 +3142,7 @@ document.addEventListener("visibilitychange", function(){ if(document.visibility
    BOARD — the game itself, shown on the ViewBoard. It is the host:
    it owns the game state, judges buzz order, and sends each device its own view.
 ============================================================ */
-var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, selfName:true, look:"auto", finishBy:"" };
+var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, selfName:true, pickRule:"turns", look:"auto", finishBy:"" };
 var CFG = Object.assign({}, CFG_DEFAULT, store.get("rt_cfg", {}));
 function saveCfg(){ store.set("rt_cfg", CFG); }
 var BUILTIN = window.BUILTIN_SETS || {};
@@ -3211,9 +3213,9 @@ function newGame(){
   var forced = cats.some(function(C){ return C.clues.some(function(x){ return x.dd; }); });
   if(!forced && CFG.dd>0) placeDailyDoubles(cats, CFG.dd);
   S = { v:1, set:CFG.set, cats:cats, final: CFG.finalOn ? p.fin : null, teams:teams,
-        control: Math.floor(Math.random()*teams.length), phase:"lobby", cur:null, locked:[], buzzes:[], wrongs:[],
+        control: CFG.pickRule==="turns" ? 0 : Math.floor(Math.random()*teams.length), phase:"lobby", cur:null, locked:[], buzzes:[], wrongs:[],
         answering:null, result:null, ddTeam:null, wager:null, timer:null, timedOut:false, fin:null,
-        opts:{ penalty:CFG.penalty, autoOpen:CFG.autoOpen, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs, selfName:CFG.selfName },
+        opts:{ pickRule:CFG.pickRule, penalty:CFG.penalty, autoOpen:CFG.autoOpen, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs, selfName:CFG.selfName },
         started: Date.now(), theme: CFG.look==="auto" ? (p.theme || "classic") : CFG.look, endAt: CFG.finishByDay===new Date().toDateString() ? finishTime(CFG.finishBy) : null, endWarned:false };
   UNDO = []; PREV_SCORES = null;
   preloadImages(cats.reduce(function(a, C){ return a.concat(C.clues.map(function(x){ return x.img; })); }, []).concat(S.final ? [S.final.img] : []));
@@ -3276,7 +3278,7 @@ function act(a, x){
       if(P==="answering"){ snap(); t = S.answering; d = cl.v; }
       else if(P==="dd-clue"){ snap(); t = S.ddTeam; d = S.wager || 0; }
       else return;
-      S.teams[t].score += d; S.control = t; S.result = { t:t, ok:true, d:d };
+      S.teams[t].score += d; if(S.opts.pickRule!=="turns") S.control = t; S.result = { t:t, ok:true, d:d };
       S.phase = "reveal"; S.timer = null; S.answering = null; sfx("correct");
       break;
     case "wrong":
@@ -3297,6 +3299,7 @@ function act(a, x){
     case "back":
       if(P!=="reveal") return;
       S.cur = null; S.timer = null;
+      if(S.opts.pickRule==="turns") S.control = (S.control + 1) % S.teams.length;   // teams take turns picking
       if(remainingClues()===0){ if(S.final) startFinal(); else { S.phase = "end"; sfx("win"); } }
       else S.phase = "board";
       break;
@@ -4012,7 +4015,7 @@ function openHowTo(){
   modal('<h2>How Raven Trivia works</h2><ul>' +
     '<li><b>The board</b> (this screen, on the ViewBoard) runs the game. Each team joins on an iPad by scanning the code.</li>' +
     '<li>The team with the ★ picks a clue. Read it aloud, then tap <b>Open buzzers</b> (or turn on automatic opening). A team that buzzes before the buzzers open is locked out for a moment.</li>' +
-    '<li>The first team in answers out loud. Tap <b>✓ Correct</b> or <b>✗ Wrong</b>. A wrong answer locks that team out and reopens the buzzers for everyone else. A correct answer gives that team control.</li>' +
+    '<li>The first team in answers out loud. Tap <b>✓ Correct</b> or <b>✗ Wrong</b>. A wrong answer locks that team out and reopens the buzzers for everyone else. With \u201cTeams take turns\u201d (the default) the \u2605 moves to the next team after every clue; with \u201cLast team to answer correctly\u201d a correct answer takes it.</li>' +
     '<li><b>Daily Doubles</b> are hidden on the board. The team that finds one wagers on its iPad (up to its score, or the top clue value if that\'s more), then answers alone.</li>' +
     '<li><b>Final round:</b> every team wagers up to its score, sees the clue, and types its answer. You reveal and judge each team, lowest score first.</li>' +
     '<li>Tap a team\'s score card to fix its score, give it control, or rename it. While buzzers are open, tapping a card buzzes in for a team without a device (or press 1–8).</li>' +
@@ -4052,14 +4055,15 @@ function renderSetup(){
       '<div class="tgrid">' + tn + '</div>' +
       '<label class="chk"><input type="checkbox" id="selfName"' + (CFG.selfName ? " checked" : "") + '> Teams can rename themselves on their device (until the first clue)</label></div>' +
     '<div class="card"><h3>Rules</h3><div class="opts">' +
-      '<label>Daily Doubles</label>' + sel("optDD", [0,1,2,3], CFG.dd, function(v){ return v ? v + " hidden on the board" : "None"; }) +
-      '<label>Wrong answers</label>' + sel("optPen", ["1","0"], CFG.penalty ? "1" : "0", function(v){ return v==="1" ? "Lose the clue's points" : "Cost nothing"; }) +
-      '<label>Open buzzers</label>' + sel("optAuto", ["0","1"], CFG.autoOpen ? "1" : "0", function(v){ return v==="1" ? "Automatically after reading time" : "When I tap Open buzzers"; }) +
+      '<label>Daily Doubles</label>' + sel("optDD", [0,1,2,3], CFG.dd, function(v){ return v ? v + " hidden" : "None"; }) +
+      '<label>Who picks next</label>' + sel("optPick", ["turns","correct"], CFG.pickRule, function(v){ return v==="turns" ? "Take turns" : "Last correct answer"; }) +
+      '<label>Wrong answers</label>' + sel("optPen", ["1","0"], CFG.penalty ? "1" : "0", function(v){ return v==="1" ? "Lose points" : "Cost nothing"; }) +
+      '<label>Open buzzers</label>' + sel("optAuto", ["0","1"], CFG.autoOpen ? "1" : "0", function(v){ return v==="1" ? "Automatically" : "When I tap"; }) +
       '<label>Time to buzz in</label>' + sel("optBuzz", [5,10,15,20,0], CFG.buzzSecs, secs) +
       '<label>Time to answer</label>' + sel("optAns", [5,10,15,20,0], CFG.answerSecs, secs) +
       '<label>Final round</label>' + (p.fin ? sel("optFin", ["1","0"], CFG.finalOn ? "1" : "0", function(v){ return v==="1" ? "On" : "Off"; }) : '<span class="dim">This set has no final clue</span>') +
       '<label>Final answer time</label>' + sel("optFinT", [30,45,60,90,120], CFG.finalSecs, secs) +
-      '<label>Look</label>' + sel("optLook", ["auto","classic","winter"], CFG.look, function(v){ return v==="auto" ? "From the question set" + (p.theme && p.theme!=="classic" ? " (" + p.theme + ")" : " (classic)") : v==="winter" ? "\u2744 Winter" : "Classic"; }) +
+      '<label>Look</label>' + sel("optLook", ["auto","classic","winter"], CFG.look, function(v){ return v==="auto" ? "From the set" + (p.theme && p.theme!=="classic" ? " (" + p.theme + ")" : "") : v==="winter" ? "\u2744 Winter" : "Classic"; }) +
       '<label>Finish by</label><div class="row" style="margin:0"><input type="time" id="optFinish" value="' + esc(CFG.finishByDay===new Date().toDateString() ? CFG.finishBy : "") + '"><span class="dim small">optional \u2014 the board counts down and tells you when to start the final round</span></div>' +
     '</div></div></div>' +
     '<div class="startrow"><button class="btn huge good" id="startBtn"' + (p.cats.length ? '' : ' disabled') + '>▶ NEW GAME</button></div>' +
@@ -4080,6 +4084,7 @@ function renderSetup(){
   $$("[data-tn]").forEach(function(el){ el.addEventListener("input", function(){ CFG.teams[+el.getAttribute("data-tn")] = el.value; saveCfg(); }); });
   on("selfName", "change", function(e){ CFG.selfName = e.target.checked; saveCfg(); });
   on("optDD", "change", function(e){ CFG.dd = +e.target.value; saveCfg(); });
+  on("optPick", "change", function(e){ CFG.pickRule = e.target.value; saveCfg(); });
   on("optPen", "change", function(e){ CFG.penalty = e.target.value==="1"; saveCfg(); });
   on("optAuto", "change", function(e){ CFG.autoOpen = e.target.value==="1"; saveCfg(); });
   on("optBuzz", "change", function(e){ CFG.buzzSecs = +e.target.value; saveCfg(); });

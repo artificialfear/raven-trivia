@@ -52,6 +52,15 @@ function askNumber(title, sub, def, min, max, cb){
   inp.addEventListener("keydown", function(e){ if(e.key==="Enter") ok(); });
 }
 
+/* ---------- shown on a team iPad or the host remote when it can't reach the board ---------- */
+function connectHelp(role){
+  return '<div class="connhelp"><b>Still connecting?</b><ol>' +
+    '<li>Put this ' + (role==="host" ? "phone or iPad" : "device") + ' on the <b>same Wi-Fi network as the board</b>. Cellular data, or a different Wi-Fi (staff, guest), often can\'t reach it.</li>' +
+    '<li>Make sure the game is open on the board, and that the code matches the board\'s \ud83d\udcf1 Join button.</li>' +
+    (role==="host" ? '<li>If the board was set up again, scan the \ud83c\udf9b Host code on the board again.</li>' : '') +
+    '<li>Reload this page.</li></ol></div>';
+}
+
 /* ---------- fit long clue text into its box ---------- */
 function fitText(el, maxPx, minPx){
   if(!el) return;

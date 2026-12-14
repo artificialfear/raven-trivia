@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1 — December 14, 2026
+- If a team iPad or the host remote can't reach the board after 8 seconds, it shows what to check (same Wi-Fi as the board, not cellular data; the game is open; the code matches).
+
 ## 1.2.0 — December 14, 2026
 - **Audience-help penalty:** a ⚠ button for each team on the host remote (and in a team's score-card menu on the board) takes away a set number of points (100/200/300/500, chosen in Rules; default 200). The board flashes "PENALTY — No help from the audience!" and the team's iPad gets a warning. ↶ Undo gives the points back.
 - **Practice mode:** a checkbox under NEW GAME. Robots buzz in, make Daily Double and final wagers, and type final answers for every team without a device, so you can rehearse alone. A PRACTICE badge shows in the top bar, and it can be switched off from the ☰ menu. It's never remembered between visits, and practice games aren't saved.

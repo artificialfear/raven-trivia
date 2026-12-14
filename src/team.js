@@ -198,7 +198,12 @@ function teamApp(code){
     var fs = $("#fStat"); if(fs && ST.fin) fs.textContent = ST.fin.answer ? "✓ Sent: “" + ST.fin.answer + "” — you can change it until time runs out" : "Not sent yet";
   }
   function render(force){
-    if(!ST) return;
+    if(!ST){
+      renderConn();
+      var tb = $("#tbody");
+      if(tb) tb.innerHTML = '<div class="tmsg big">Connecting to game ' + esc(code) + '\u2026</div>' + (Date.now() - startedAt > 8000 ? connectHelp("team") : '');
+      return;
+    }
     renderHead(); renderConn();
     var b = bodyFor();
     if(force || b.key===null || b.key!==lastBodyKey){ $("#tbody").innerHTML = b.html; lastBodyKey = b.key; bind(); }
@@ -211,4 +216,7 @@ function teamApp(code){
     n.textContent = Math.ceil(left/1000);
   }
   setInterval(tickTimer, 200);
+  var startedAt = Date.now();
+  setInterval(function(){ if(!ST) render(); }, 1000);
+  render();
 }

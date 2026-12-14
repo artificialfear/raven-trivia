@@ -31,7 +31,7 @@ function hostApp(code, key){
     renderConn();
     var b = $("#hbody");
     if(denied){ b.innerHTML = '<div class="tmsg big">⛔</div><div class="tmsg">' + esc(denied) + '</div>'; return; }
-    if(!ST){ b.innerHTML = '<div class="tmsg">Connecting to the board…</div>'; return; }
+    if(!ST){ b.innerHTML = '<div class="tmsg">Connecting to the board…</div>' + (Date.now() - startedAt > 8000 ? connectHelp("host") : ''); return; }
     if(ST.phase==="none"){ b.innerHTML = '<div class="tmsg big">No game is running.</div><div class="tmsg">Start a game on the board; this remote will follow along.</div>'; return; }
     var P = ST.phase, c = ST.controls, h = '<div class="hgrid"><div class="hmain">';
     h += '<div class="hphase">' + (ST.practice ? '<span class="practice-badge">\ud83e\udd16 PRACTICE</span> ' : '') + esc(PH[P] || P) + (ST.endLeft!=null ? ' <span class="hclock' + (ST.endLeft <= 300000 ? " warn" : "") + '">\u23f1 ' + Math.max(0, Math.round(ST.endLeft/60000)) + ' min left</span>' : '') + '</div>';
@@ -110,5 +110,7 @@ function hostApp(code, key){
     n.textContent = Math.ceil(left/1000);
   }
   setInterval(tickTimer, 200);
+  var startedAt = Date.now();
+  setInterval(function(){ if(!ST && !denied) render(); }, 1000);   // brings up the connection tips after 8 s
   render();
 }

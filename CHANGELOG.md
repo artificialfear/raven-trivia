@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.8 — December 14, 2026
+- **Open buzzers** has more choices: When I tap, Right away, After 2/4/6/8 seconds, or By clue length.
+
 ## 1.0.7 — December 14, 2026
 - The team whose turn it is to pick has a glowing yellow score card on the board.
 

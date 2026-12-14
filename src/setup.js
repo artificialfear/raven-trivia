@@ -160,7 +160,7 @@ function renderSetup(){
       '<label>Daily Doubles</label>' + sel("optDD", [0,1,2,3], CFG.dd, function(v){ return v ? v + " hidden" : "None"; }) +
       '<label>Who picks next</label>' + sel("optPick", ["turns","correct"], CFG.pickRule, function(v){ return v==="turns" ? "Take turns" : "Last correct answer"; }) +
       '<label>Wrong answers</label>' + sel("optPen", ["1","0"], CFG.penalty ? "1" : "0", function(v){ return v==="1" ? "Lose points" : "Cost nothing"; }) +
-      '<label>Open buzzers</label>' + sel("optAuto", ["0","1"], CFG.autoOpen ? "1" : "0", function(v){ return v==="1" ? "Automatically" : "When I tap"; }) +
+      '<label>Open buzzers</label>' + sel("optAuto", ["tap","0","2","4","6","8","auto"], CFG.autoOpen ? String(CFG.openAfter==null ? "auto" : CFG.openAfter) : "tap", function(v){ return v==="tap" ? "When I tap" : v==="0" ? "Right away" : v==="auto" ? "By clue length" : "After " + v + " seconds"; }) +
       '<label>Time to buzz in</label>' + sel("optBuzz", [5,10,15,20,0], CFG.buzzSecs, secs) +
       '<label>Time to answer</label>' + sel("optAns", [5,10,15,20,0], CFG.answerSecs, secs) +
       '<label>Final round</label>' + (p.fin ? sel("optFin", ["1","0"], CFG.finalOn ? "1" : "0", function(v){ return v==="1" ? "On" : "Off"; }) : '<span class="dim">This set has no final clue</span>') +
@@ -186,7 +186,7 @@ function renderSetup(){
   on("optDD", "change", function(e){ CFG.dd = +e.target.value; saveCfg(); });
   on("optPick", "change", function(e){ CFG.pickRule = e.target.value; saveCfg(); });
   on("optPen", "change", function(e){ CFG.penalty = e.target.value==="1"; saveCfg(); });
-  on("optAuto", "change", function(e){ CFG.autoOpen = e.target.value==="1"; saveCfg(); });
+  on("optAuto", "change", function(e){ var v = e.target.value; CFG.autoOpen = v!=="tap"; if(v!=="tap") CFG.openAfter = v; saveCfg(); });
   on("optBuzz", "change", function(e){ CFG.buzzSecs = +e.target.value; saveCfg(); });
   on("optAns", "change", function(e){ CFG.answerSecs = +e.target.value; saveCfg(); });
   on("optFin", "change", function(e){ CFG.finalOn = e.target.value==="1"; saveCfg(); });

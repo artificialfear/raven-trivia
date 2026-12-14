@@ -2,7 +2,7 @@
    BOARD — the game itself, shown on the ViewBoard. It is the host:
    it owns the game state, judges buzz order, and sends each device its own view.
 ============================================================ */
-var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, selfName:true, pickRule:"turns", look:"auto", finishBy:"" };
+var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, openAfter:"auto", buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, selfName:true, pickRule:"turns", look:"auto", finishBy:"" };
 var CFG = Object.assign({}, CFG_DEFAULT, store.get("rt_cfg", {}));
 function saveCfg(){ store.set("rt_cfg", CFG); }
 var BUILTIN = window.BUILTIN_SETS || {};
@@ -75,7 +75,7 @@ function newGame(){
   S = { v:1, set:CFG.set, cats:cats, final: CFG.finalOn ? p.fin : null, teams:teams,
         control: CFG.pickRule==="turns" ? 0 : Math.floor(Math.random()*teams.length), phase:"lobby", cur:null, locked:[], buzzes:[], wrongs:[],
         answering:null, result:null, ddTeam:null, wager:null, timer:null, timedOut:false, fin:null,
-        opts:{ pickRule:CFG.pickRule, penalty:CFG.penalty, autoOpen:CFG.autoOpen, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs, selfName:CFG.selfName },
+        opts:{ pickRule:CFG.pickRule, penalty:CFG.penalty, autoOpen:CFG.autoOpen, openAfter:CFG.openAfter, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs, selfName:CFG.selfName },
         started: Date.now(), theme: CFG.look==="auto" ? (p.theme || "classic") : CFG.look, endAt: CFG.finishByDay===new Date().toDateString() ? finishTime(CFG.finishBy) : null, endWarned:false };
   UNDO = []; PREV_SCORES = null;
   preloadImages(cats.reduce(function(a, C){ return a.concat(C.clues.map(function(x){ return x.img; })); }, []).concat(S.final ? [S.final.img] : []));
@@ -119,7 +119,15 @@ function act(a, x){
       k.used = true; S.cur = { c:x[0], r:x[1] };
       S.locked = []; S.buzzes = []; S.wrongs = []; S.answering = null; S.result = null; S.wager = null; S.timer = null; S.timedOut = false;
       if(k.dd){ S.phase = "dd-wager"; S.ddTeam = S.control; sfx("dd"); }
-      else { S.phase = "reading"; sfx("pick"); if(S.opts.autoOpen) setTimer("read", readSecs(k.q)); }
+      else {
+        S.phase = "reading"; sfx("pick");
+        if(S.opts.autoOpen){
+          // "auto" (or a game saved before this option) = based on the clue's length; otherwise a fixed number of seconds; 0 = right away
+          var oa = S.opts.openAfter, wait = (oa==null || oa==="auto") ? readSecs(k.q) : +oa;
+          if(wait > 0) setTimer("read", wait);
+          else { S.phase = "open"; setTimer("open", S.opts.buzzSecs); sfx("open"); }
+        }
+      }
       break;
     }
     case "open": if(P!=="reading") return; S.phase = "open"; setTimer("open", S.opts.buzzSecs); sfx("open"); break;
@@ -216,7 +224,7 @@ function controls(){
       if(timeToWrapUp()){ hint = "⏰ Almost out of time!"; if(S.final) b("skipToFinal", "⏰ Go to the final round", "good"); else b("finish", "⏰ Finish & show results", "good"); }
       break;
     case "reading":
-      hint = S.opts.autoOpen ? "Buzzers open by themselves after the reading time." : "Read the clue, then open the buzzers.";
+      hint = S.opts.autoOpen ? "Buzzers open by themselves in a moment." : "Read the clue, then open the buzzers.";
       b("open", "🔔 Open buzzers", "good", null, "Space"); b("reveal", "Skip → show answer", "ghost", null, "R"); break;
     case "open":
       hint = S.locked.length ? ("Locked out: " + S.locked.map(teamName).join(", ")) : "Waiting for a buzz… (a team with no device: tap its score card)";

@@ -159,7 +159,7 @@ function renderSetup(){
       (SHEET.id ? '<div class="dim small">' + esc(sheetStatus()) + '</div>' : '') + '</div>' +
     '<div class="card"><h3>Teams</h3><div class="row"><label>Number of teams</label><div class="stepper"><button class="btn sm" id="tMinus">−</button><b>' + CFG.nTeams + '</b><button class="btn sm" id="tPlus">＋</button></div></div>' +
       '<div class="tgrid">' + tn + '</div>' +
-      '<label class="chk"><input type="checkbox" id="selfName"' + (CFG.selfName ? " checked" : "") + '> Teams can rename themselves on their device (until the first clue)</label></div>' +
+      '</div>' +
     '<div class="card"><h3>Rules</h3><div class="opts">' +
       '<label>Daily Doubles</label>' + sel("optDD", [0,1,2,3], CFG.dd, function(v){ return v ? v + " hidden" : "None"; }) +
       '<label>Who picks next</label>' + sel("optPick", ["turns","correct"], CFG.pickRule, function(v){ return v==="turns" ? "Take turns" : "Last correct answer"; }) +
@@ -170,7 +170,7 @@ function renderSetup(){
       '<label>Final round</label>' + (p.fin ? sel("optFin", ["1","0"], CFG.finalOn ? "1" : "0", function(v){ return v==="1" ? "On" : "Off"; }) : '<span class="dim">This set has no final clue</span>') +
       '<label>Final answer time</label>' + sel("optFinT", [30,45,60,90,120], CFG.finalSecs, secs) +
       '<label>Look</label>' + sel("optLook", ["auto","classic","winter"], CFG.look, function(v){ return v==="auto" ? "From the set" + (p.theme && p.theme!=="classic" ? " (" + p.theme + ")" : "") : v==="winter" ? "\u2744 Winter" : "Classic"; }) +
-      '<label>Finish by</label><div class="row" style="margin:0"><input type="time" id="optFinish" value="' + esc(CFG.finishByDay===new Date().toDateString() ? CFG.finishBy : "") + '"><span class="dim small">optional \u2014 the board counts down and tells you when to start the final round</span></div>' +
+      '<label>Finish by</label><div class="row wrap" style="margin:0;gap:4px"><input type="time" id="optFinish" value="' + esc(CFG.finishByDay===new Date().toDateString() ? CFG.finishBy : "") + '"><span class="dim small" style="width:100%">optional \u2014 the board counts down and tells you when to start the final round</span></div>' +
     '</div></div></div>' +
     '<div class="startrow"><button class="btn huge good" id="startBtn"' + (p.cats.length ? '' : ' disabled') + '>▶ NEW GAME</button></div>' +
     '<footer class="dim small">Raven Trivia v' + esc(window.APP_VERSION) + ' · made by Mr. Graham for LYP · <a href="#" id="howLink">How it works</a></footer></div>';
@@ -188,7 +188,6 @@ function renderSetup(){
   on("tMinus", "click", function(){ CFG.nTeams = Math.max(2, CFG.nTeams - 1); saveCfg(); renderSetup(); });
   on("tPlus", "click", function(){ CFG.nTeams = Math.min(MAX_TEAMS, CFG.nTeams + 1); saveCfg(); renderSetup(); });
   $$("[data-tn]").forEach(function(el){ el.addEventListener("input", function(){ CFG.teams[+el.getAttribute("data-tn")] = el.value; saveCfg(); }); });
-  on("selfName", "change", function(e){ CFG.selfName = e.target.checked; saveCfg(); });
   on("optDD", "change", function(e){ CFG.dd = +e.target.value; saveCfg(); });
   on("optPick", "change", function(e){ CFG.pickRule = e.target.value; saveCfg(); });
   on("optPen", "change", function(e){ CFG.penalty = e.target.value==="1"; saveCfg(); });

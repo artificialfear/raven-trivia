@@ -57,10 +57,14 @@ try:
             teams.append(t)
         board.wait_for_function("devCount(0)===1 && devCount(1)===1 && devCount(2)===1", timeout=10000)
         check(True, "three team devices joined their teams")
-        # a team renames itself in the lobby
-        teams[2].wait_for_selector("#rnIn"); teams[2].fill("#rnIn", "Drum Line"); teams[2].click("#rnGo")
+        # teams can't rename themselves: no name box on the iPad, and a rename message is ignored
+        teams[2].wait_for_selector(".tmsg")
+        check(teams[2].query_selector("#rnIn") is None, "no team-name box on the team iPad")
+        board.evaluate("handleMsg(PEERS.filter(function(p){return p.team===2})[0].c, {type:'rename', name:'Hacked'})")
+        check(board.evaluate("S.teams[2].name") == "Percussion", "a rename sent from a team device is ignored")
+        board.evaluate("act('rename',[2,'Drum Line'])")
         board.wait_for_function("S.teams[2].name==='Drum Line'", timeout=5000)
-        check(True, "team can rename itself before the first clue")
+        check(True, "the teacher can still rename a team from the board")
         board.screenshot(path=SHOTS + "/04-lobby-joined.png")
 
         host = ctx(1024, 768, touch=True)

@@ -2,7 +2,7 @@
    BOARD — the game itself, shown on the ViewBoard. It is the host:
    it owns the game state, judges buzz order, and sends each device its own view.
 ============================================================ */
-var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, openAfter:"auto", buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, selfName:true, pickRule:"turns", look:"auto", finishBy:"" };
+var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, openAfter:"auto", buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, pickRule:"turns", look:"auto", finishBy:"" };
 var CFG = Object.assign({}, CFG_DEFAULT, store.get("rt_cfg", {}));
 function saveCfg(){ store.set("rt_cfg", CFG); }
 var BUILTIN = window.BUILTIN_SETS || {};
@@ -75,7 +75,7 @@ function newGame(){
   S = { v:1, set:CFG.set, cats:cats, final: CFG.finalOn ? p.fin : null, teams:teams,
         control: CFG.pickRule==="turns" ? 0 : Math.floor(Math.random()*teams.length), phase:"lobby", cur:null, locked:[], buzzes:[], wrongs:[],
         answering:null, result:null, ddTeam:null, wager:null, timer:null, timedOut:false, fin:null,
-        opts:{ pickRule:CFG.pickRule, penalty:CFG.penalty, autoOpen:CFG.autoOpen, openAfter:CFG.openAfter, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs, selfName:CFG.selfName },
+        opts:{ pickRule:CFG.pickRule, penalty:CFG.penalty, autoOpen:CFG.autoOpen, openAfter:CFG.openAfter, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs },
         started: Date.now(), theme: CFG.look==="auto" ? (p.theme || "classic") : CFG.look, endAt: CFG.finishByDay===new Date().toDateString() ? finishTime(CFG.finishBy) : null, endWarned:false };
   UNDO = []; PREV_SCORES = null;
   preloadImages(cats.reduce(function(a, C){ return a.concat(C.clues.map(function(x){ return x.img; })); }, []).concat(S.final ? [S.final.img] : []));
@@ -339,7 +339,6 @@ function teamView(team){
   var P = S.phase, cl = curClue();
   var shown = cl && ["reading","open","answering","reveal","dd-clue"].indexOf(P)>=0;
   return { type:"state", role:"team", you:team, phase:P, setName:S.set, teams:teamsInfo(), control:S.control,
-    selfName: !!S.opts.selfName && (P==="lobby" || (P==="board" && S.cats.every(function(C){ return C.clues.every(function(x){ return !x.used; }); }))),
     clue: shown ? { cat:curCat(), v:cl.v, q:cl.q, a: P==="reveal" ? cl.a : null, dd:!!cl.dd, img:cl.img||"" } : null, theme:S.theme,
     locked:S.locked, answering:S.answering, buzzes: P==="answering" ? S.buzzes : [], result: P==="reveal" ? S.result : null, wrongs: P==="reveal" ? S.wrongs : [],
     dd: (P==="dd-wager" || P==="dd-clue") ? { team:S.ddTeam, max:ddMax(S.ddTeam), wager:S.wager, cat:curCat(), v: cl ? cl.v : 0 } : null,
@@ -398,9 +397,6 @@ function handleMsg(c, d){
       if(d.team===null){ p.team = null; }
       else if(S && +d.team>=0 && +d.team<S.teams.length){ p.team = +d.team; TEAM_SEEN[p.team] = true; }
       sync(); if(SCREEN==="game") renderGame();
-      break;
-    case "rename":
-      if(S && p.team!=null && S.teams[p.team] && teamView(p.team).selfName){ var nm = cleanName(d.name); if(nm){ S.teams[p.team].name = nm; save(); } }
       break;
     case "buzz": if(S && p.team!=null) collectBuzz(p.team, arrived - oneWay(p)); break;
     case "wager":

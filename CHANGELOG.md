@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.1.0 — December 2026
+- Teams can no longer rename themselves from their devices; only the teacher can rename a team (tap its score card).
 - **Open buzzers** has more choices: When I tap, Right away, After 2/4/6/8 seconds, or By clue length.
 - The team whose turn it is to pick has a glowing yellow score card on the board.
 - **Up to 10 teams** (was 8), with two new team colors. Keys 1–9 and 0 buzz in for a team without a device.

@@ -3148,7 +3148,7 @@ document.addEventListener("visibilitychange", function(){ if(document.visibility
    BOARD — the game itself, shown on the ViewBoard. It is the host:
    it owns the game state, judges buzz order, and sends each device its own view.
 ============================================================ */
-var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, openAfter:"auto", buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, selfName:true, pickRule:"turns", look:"auto", finishBy:"" };
+var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, openAfter:"auto", buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, pickRule:"turns", look:"auto", finishBy:"" };
 var CFG = Object.assign({}, CFG_DEFAULT, store.get("rt_cfg", {}));
 function saveCfg(){ store.set("rt_cfg", CFG); }
 var BUILTIN = window.BUILTIN_SETS || {};
@@ -3221,7 +3221,7 @@ function newGame(){
   S = { v:1, set:CFG.set, cats:cats, final: CFG.finalOn ? p.fin : null, teams:teams,
         control: CFG.pickRule==="turns" ? 0 : Math.floor(Math.random()*teams.length), phase:"lobby", cur:null, locked:[], buzzes:[], wrongs:[],
         answering:null, result:null, ddTeam:null, wager:null, timer:null, timedOut:false, fin:null,
-        opts:{ pickRule:CFG.pickRule, penalty:CFG.penalty, autoOpen:CFG.autoOpen, openAfter:CFG.openAfter, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs, selfName:CFG.selfName },
+        opts:{ pickRule:CFG.pickRule, penalty:CFG.penalty, autoOpen:CFG.autoOpen, openAfter:CFG.openAfter, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs },
         started: Date.now(), theme: CFG.look==="auto" ? (p.theme || "classic") : CFG.look, endAt: CFG.finishByDay===new Date().toDateString() ? finishTime(CFG.finishBy) : null, endWarned:false };
   UNDO = []; PREV_SCORES = null;
   preloadImages(cats.reduce(function(a, C){ return a.concat(C.clues.map(function(x){ return x.img; })); }, []).concat(S.final ? [S.final.img] : []));
@@ -3485,7 +3485,6 @@ function teamView(team){
   var P = S.phase, cl = curClue();
   var shown = cl && ["reading","open","answering","reveal","dd-clue"].indexOf(P)>=0;
   return { type:"state", role:"team", you:team, phase:P, setName:S.set, teams:teamsInfo(), control:S.control,
-    selfName: !!S.opts.selfName && (P==="lobby" || (P==="board" && S.cats.every(function(C){ return C.clues.every(function(x){ return !x.used; }); }))),
     clue: shown ? { cat:curCat(), v:cl.v, q:cl.q, a: P==="reveal" ? cl.a : null, dd:!!cl.dd, img:cl.img||"" } : null, theme:S.theme,
     locked:S.locked, answering:S.answering, buzzes: P==="answering" ? S.buzzes : [], result: P==="reveal" ? S.result : null, wrongs: P==="reveal" ? S.wrongs : [],
     dd: (P==="dd-wager" || P==="dd-clue") ? { team:S.ddTeam, max:ddMax(S.ddTeam), wager:S.wager, cat:curCat(), v: cl ? cl.v : 0 } : null,
@@ -3544,9 +3543,6 @@ function handleMsg(c, d){
       if(d.team===null){ p.team = null; }
       else if(S && +d.team>=0 && +d.team<S.teams.length){ p.team = +d.team; TEAM_SEEN[p.team] = true; }
       sync(); if(SCREEN==="game") renderGame();
-      break;
-    case "rename":
-      if(S && p.team!=null && S.teams[p.team] && teamView(p.team).selfName){ var nm = cleanName(d.name); if(nm){ S.teams[p.team].name = nm; save(); } }
       break;
     case "buzz": if(S && p.team!=null) collectBuzz(p.team, arrived - oneWay(p)); break;
     case "wager":
@@ -4076,7 +4072,7 @@ function renderSetup(){
       (SHEET.id ? '<div class="dim small">' + esc(sheetStatus()) + '</div>' : '') + '</div>' +
     '<div class="card"><h3>Teams</h3><div class="row"><label>Number of teams</label><div class="stepper"><button class="btn sm" id="tMinus">−</button><b>' + CFG.nTeams + '</b><button class="btn sm" id="tPlus">＋</button></div></div>' +
       '<div class="tgrid">' + tn + '</div>' +
-      '<label class="chk"><input type="checkbox" id="selfName"' + (CFG.selfName ? " checked" : "") + '> Teams can rename themselves on their device (until the first clue)</label></div>' +
+      '</div>' +
     '<div class="card"><h3>Rules</h3><div class="opts">' +
       '<label>Daily Doubles</label>' + sel("optDD", [0,1,2,3], CFG.dd, function(v){ return v ? v + " hidden" : "None"; }) +
       '<label>Who picks next</label>' + sel("optPick", ["turns","correct"], CFG.pickRule, function(v){ return v==="turns" ? "Take turns" : "Last correct answer"; }) +
@@ -4087,7 +4083,7 @@ function renderSetup(){
       '<label>Final round</label>' + (p.fin ? sel("optFin", ["1","0"], CFG.finalOn ? "1" : "0", function(v){ return v==="1" ? "On" : "Off"; }) : '<span class="dim">This set has no final clue</span>') +
       '<label>Final answer time</label>' + sel("optFinT", [30,45,60,90,120], CFG.finalSecs, secs) +
       '<label>Look</label>' + sel("optLook", ["auto","classic","winter"], CFG.look, function(v){ return v==="auto" ? "From the set" + (p.theme && p.theme!=="classic" ? " (" + p.theme + ")" : "") : v==="winter" ? "\u2744 Winter" : "Classic"; }) +
-      '<label>Finish by</label><div class="row" style="margin:0"><input type="time" id="optFinish" value="' + esc(CFG.finishByDay===new Date().toDateString() ? CFG.finishBy : "") + '"><span class="dim small">optional \u2014 the board counts down and tells you when to start the final round</span></div>' +
+      '<label>Finish by</label><div class="row wrap" style="margin:0;gap:4px"><input type="time" id="optFinish" value="' + esc(CFG.finishByDay===new Date().toDateString() ? CFG.finishBy : "") + '"><span class="dim small" style="width:100%">optional \u2014 the board counts down and tells you when to start the final round</span></div>' +
     '</div></div></div>' +
     '<div class="startrow"><button class="btn huge good" id="startBtn"' + (p.cats.length ? '' : ' disabled') + '>▶ NEW GAME</button></div>' +
     '<footer class="dim small">Raven Trivia v' + esc(window.APP_VERSION) + ' · made by Mr. Graham for LYP · <a href="#" id="howLink">How it works</a></footer></div>';
@@ -4105,7 +4101,6 @@ function renderSetup(){
   on("tMinus", "click", function(){ CFG.nTeams = Math.max(2, CFG.nTeams - 1); saveCfg(); renderSetup(); });
   on("tPlus", "click", function(){ CFG.nTeams = Math.min(MAX_TEAMS, CFG.nTeams + 1); saveCfg(); renderSetup(); });
   $$("[data-tn]").forEach(function(el){ el.addEventListener("input", function(){ CFG.teams[+el.getAttribute("data-tn")] = el.value; saveCfg(); }); });
-  on("selfName", "change", function(e){ CFG.selfName = e.target.checked; saveCfg(); });
   on("optDD", "change", function(e){ CFG.dd = +e.target.value; saveCfg(); });
   on("optPick", "change", function(e){ CFG.pickRule = e.target.value; saveCfg(); });
   on("optPen", "change", function(e){ CFG.penalty = e.target.value==="1"; saveCfg(); });
@@ -4209,8 +4204,7 @@ function teamApp(code){
     }
     if(P==="lobby" || P==="board"){
       var msg = P==="lobby" ? "You're in! Waiting for the game to start…" : ST.control===you ? "★ Your team picks the next clue!" : "Waiting for the next clue…";
-      return { key:"idle|" + P + "|" + you + "|" + ST.selfName + "|" + msg, html:'<div class="tmsg big">' + msg + '</div>' +
-        (ST.selfName ? '<div class="rename"><label>Team name</label><div class="row"><input type="text" id="rnIn" maxlength="20" value="' + esc(me().name) + '"><button class="btn" id="rnGo">Save</button></div></div>' : '') +
+      return { key:"idle|" + P + "|" + you + "|" + msg, html:'<div class="tmsg big">' + msg + '</div>' +
         '<div id="standLive"></div>' };
     }
     if(P==="reading" || P==="open" || P==="answering"){
@@ -4275,7 +4269,6 @@ function teamApp(code){
   }
   function bind(){
     $$("[data-claim]").forEach(function(el){ el.onclick = function(){ claim(+el.getAttribute("data-claim")); }; });
-    var rn = $("#rnGo"); if(rn) rn.onclick = function(){ var v = $("#rnIn").value.trim(); if(v){ send({ type:"rename", name:v }); toast("Saved!", "good", 1200); $("#rnIn").blur(); } };
     var wi = $("#wIn"), wr = $("#wRange");
     if(wi && wr){
       wi.oninput = function(){ wr.value = wi.value; };

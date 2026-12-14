@@ -17,7 +17,7 @@ Devices connect to the board with PeerJS (the same approach as Grudgeball's remo
 
 ## How a game goes
 1. **Setup:** pick a question set, the number of teams (2–10) and their names, and the rules. Tap **NEW GAME**.
-2. **Lobby:** teams scan the QR code and tap their team. More than one device per team is fine; any of them can buzz. Teams can rename themselves until the first clue (you can turn that off).
+2. **Lobby:** teams scan the QR code and tap their team. More than one device per team is fine; any of them can buzz.
 3. **Board:** the team with the ★ picks a clue (tap the tile). With **Who picks next: Take turns** (the default) the ★ moves to the next team after every clue; with **Last correct answer** it goes to whoever answered correctly.
 4. **Clue:** read it aloud, then tap **Open buzzers** (Space). Or set buzzers to open automatically after a reading time based on the clue's length.
    - Buzzing before the buzzers open locks that device out for 0.8 s.

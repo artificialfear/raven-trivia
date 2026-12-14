@@ -14,7 +14,7 @@ Live at **https://artificialfear.github.io/raven-trivia/**
 Devices connect to the board with PeerJS (the same approach as Grudgeball's remote): directly over the Wi-Fi when possible, through PeerJS's free relay if not. No server and no accounts; nothing about students is stored anywhere.
 
 ## How a game goes
-1. **Setup:** pick a question set, the number of teams (2–8) and their names, and the rules. Tap **NEW GAME**.
+1. **Setup:** pick a question set, the number of teams (2–10) and their names, and the rules. Tap **NEW GAME**.
 2. **Lobby:** teams scan the QR code and tap their team. More than one device per team is fine; any of them can buzz. Teams can rename themselves until the first clue (you can turn that off).
 3. **Board:** the team with the ★ picks a clue (tap the tile).
 4. **Clue:** read it aloud, then tap **Open buzzers** (Space). Or set buzzers to open automatically after a reading time based on the clue's length.
@@ -28,7 +28,7 @@ Devices connect to the board with PeerJS (the same approach as Grudgeball's remo
 
 ### On the board
 - Tap a team's score card: ± points, give control, rename, or type a team's final wager.
-- While the buzzers are open, tapping a score card (or pressing 1–8) buzzes in for a team that has no device.
+- While the buzzers are open, tapping a score card (or pressing 1–9, and 0 for Team 10) buzzes in for a team that has no device.
 - ↶ undoes the last scoring move. The game is saved on the board, so a refresh (or a sleeping ViewBoard) picks up where it left off, and devices reconnect to their teams on their own.
 - Keys: Space = the main button · C correct · W wrong · R show answer · E type a wager · L lock final answers · A show final answer · U undo · J join panel · F full screen.
 

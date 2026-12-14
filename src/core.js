@@ -11,8 +11,8 @@ var store = {
   del: function(k){ try{ localStorage.removeItem(k); }catch(e){} }
 };
 var QS = new URLSearchParams(location.search);
-var TEAM_COLORS = ["#e5484d","#2f80ed","#2fbf5b","#a259d9","#f2994a","#14a3a3","#e0569b","#c9a400"];
-var MAX_TEAMS = 8, MAX_CATS = 8, MAX_ROWS = 8;
+var TEAM_COLORS = ["#e5484d","#2f80ed","#2fbf5b","#a259d9","#f2994a","#14a3a3","#e0569b","#c9a400","#a0522d","#7fa31a"];
+var MAX_TEAMS = 10, MAX_CATS = 8, MAX_ROWS = 8;
 function fmtPts(n){ n = Math.round(+n||0); return (n<0 ? "−" : "") + Math.abs(n).toLocaleString("en-US"); }
 function clamp(n, lo, hi){ n = Math.round(+n); if(isNaN(n)) n = lo; return Math.max(lo, Math.min(hi, n)); }
 function plural(n, w){ return n + " " + w + (n===1 ? "" : "s"); }

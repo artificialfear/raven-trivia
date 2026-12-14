@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.7 — December 14, 2026
+- The team whose turn it is to pick has a glowing yellow score card on the board.
+
 ## 1.0.6 — December 14, 2026
 - **Up to 10 teams** (was 8), with two new team colors. Keys 1–9 and 0 buzz in for a team without a device.
 - With many teams or long names, team names wrap onto two lines instead of shrinking, and every score stays on one line across the scoreboard.

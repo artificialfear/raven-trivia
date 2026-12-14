@@ -192,6 +192,11 @@ footer{text-align:center;margin-top:10px}
 .team.buzzed{background:var(--tc);color:#fff;transform:translateY(-6px);box-shadow:0 0 0 4px #fff,0 8px 20px rgba(0,0,0,0.5)}
 .team.buzzed .tmeta,.team.buzzed .tag{color:#fff}
 .team.locked{opacity:.45}
+/* the team whose turn it is to pick: a yellow card (beats every theme) */
+.scores .team.turn{background:linear-gradient(180deg,#ffe066,#f5c518 60%,#e0ad00);color:#101a3f;box-shadow:0 0 0 3px #fff3b0,0 0 22px rgba(245,197,24,0.75);animation:turnglow 1.6s ease-in-out infinite}
+.scores .team.turn .tscore{color:#101a3f;text-shadow:none} .scores .team.turn .tscore.neg{color:#b3261e}
+.scores .team.turn .tmeta,.scores .team.turn .tag,.scores .team.turn .nodev{color:#3a3000} .scores .team.turn .star{color:#101a3f}
+@keyframes turnglow{0%,100%{box-shadow:0 0 0 3px #fff3b0,0 0 14px rgba(245,197,24,0.55)}50%{box-shadow:0 0 0 3px #fff3b0,0 0 30px rgba(245,197,24,0.95)}}
 
 /* ---------- team buzzer (iPad) ---------- */
 .tapp{min-height:100vh;display:flex;flex-direction:column;max-width:760px;margin:0 auto;padding:10px 14px 14px}
@@ -3664,6 +3669,7 @@ function scoresHTML(){
     else if((P==="open" || P==="answering" || P==="reveal") && S.locked.indexOf(i)>=0){ cls.push("locked"); tag = "🔒"; }
     else if(P==="answering"){ var bz = S.buzzes.filter(function(b){ return b.t===i; })[0]; if(bz) tag = "+" + (bz.ms/1000).toFixed(2) + "s"; }
     if((P==="dd-wager" || P==="dd-clue") && S.ddTeam===i) cls.push("buzzed");
+    if(S.control===i && (P==="board" || P==="lobby")) cls.push("turn");   // whose turn it is to pick: yellow card
     if(P==="final-intro") tag = S.fin.wagers[i]!=null ? "✓ wager in" : "…wagering";
     if(P==="final-clue") tag = S.fin.answers[i] ? "✓ answered" : "…writing";
     var dev = devCount(i);

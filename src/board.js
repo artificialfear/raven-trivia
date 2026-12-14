@@ -523,6 +523,7 @@ function scoresHTML(){
     else if((P==="open" || P==="answering" || P==="reveal") && S.locked.indexOf(i)>=0){ cls.push("locked"); tag = "🔒"; }
     else if(P==="answering"){ var bz = S.buzzes.filter(function(b){ return b.t===i; })[0]; if(bz) tag = "+" + (bz.ms/1000).toFixed(2) + "s"; }
     if((P==="dd-wager" || P==="dd-clue") && S.ddTeam===i) cls.push("buzzed");
+    if(S.control===i && (P==="board" || P==="lobby")) cls.push("turn");   // whose turn it is to pick: yellow card
     if(P==="final-intro") tag = S.fin.wagers[i]!=null ? "✓ wager in" : "…wagering";
     if(P==="final-clue") tag = S.fin.answers[i] ? "✓ answered" : "…writing";
     var dev = devCount(i);

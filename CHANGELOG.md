@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.1.0 — December 2026
+- The team whose turn it is to pick has a glowing yellow score card on the board.
 - **Up to 10 teams** (was 8), with two new team colors. Keys 1–9 and 0 buzz in for a team without a device.
 - With many teams or long names, team names wrap onto two lines instead of shrinking, and every score stays on one line across the scoreboard.
 - **Who picks next:** new setup option. "Take turns" (the new default) moves the ★ to the next team after every clue; "Last correct answer" is the TV-show rule.

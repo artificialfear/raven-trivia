@@ -124,7 +124,7 @@ function openHowTo(){
     '<li>The first team in answers out loud. Tap <b>✓ Correct</b> or <b>✗ Wrong</b>. A wrong answer locks that team out and reopens the buzzers for everyone else. With \u201cTeams take turns\u201d (the default) the \u2605 moves to the next team after every clue; with \u201cLast team to answer correctly\u201d a correct answer takes it.</li>' +
     '<li><b>Daily Doubles</b> are hidden on the board. The team that finds one wagers on its iPad (up to its score, or the top clue value if that\'s more), then answers alone.</li>' +
     '<li><b>Final round:</b> every team wagers up to its score, sees the clue, and types its answer. You reveal and judge each team, lowest score first.</li>' +
-    '<li>Tap a team\'s score card to fix its score, give it control, or rename it. While buzzers are open, tapping a card buzzes in for a team without a device (or press 1–8).</li>' +
+    '<li>Tap a team\'s score card to fix its score, give it control, or rename it. While buzzers are open, tapping a card buzzes in for a team without a device (or press 1–9, and 0 for Team 10).</li>' +
     '<li><b>🎛 Host</b> lets you run everything from your own iPad, with the answers shown privately.</li>' +
     '<li>The game is saved on this board, so a refresh picks up where you left off. ↶ undoes the last scoring.</li></ul>' +
     '<div class="row"><button class="btn good" data-m="close">Got it</button></div>', { wide:true });

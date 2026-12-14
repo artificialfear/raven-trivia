@@ -472,10 +472,18 @@ function updateEndClock(){
 function fitTeamNames(){
   var names = $$(".team .tname"); if(!names.length) return;
   var maxPx = Math.max(16, Math.min(40, Math.round(window.innerHeight * 0.036)));
-  function fits(px){ names.forEach(function(el){ el.style.fontSize = px + "px"; }); return names.every(function(el){ return el.scrollWidth <= el.clientWidth + 1; }); }
-  var lo = 12, hi = maxPx, best = 12;
-  while(lo <= hi){ var mid = Math.floor((lo + hi) / 2); if(fits(mid)){ best = mid; lo = mid + 1; } else hi = mid - 1; }
-  fits(best);
+  function search(test){ var lo = 12, hi = maxPx, best = 12; while(lo <= hi){ var mid = Math.floor((lo + hi) / 2); if(test(mid)){ best = mid; lo = mid + 1; } else hi = mid - 1; } return best; }
+  function setAll(px, wrap){ names.forEach(function(el){ el.classList.toggle("wrap2", wrap); el.style.fontSize = px + "px"; el.style.minHeight = ""; el.style.paddingTop = ""; }); }
+  // one line in every card...
+  var one = search(function(px){ setAll(px, false); return names.every(function(el){ return el.scrollWidth <= el.clientWidth + 1; }); });
+  // ...or, with many teams / long names, up to two lines (never three; Oswald's tall letters add a few px) if that keeps the names much bigger
+  var two = search(function(px){ setAll(px, true); return names.every(function(el){ return el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= Math.ceil(px * 1.1 * 2 + px * 0.35); }); });
+  if(two >= one * 1.25){
+    setAll(two, true);
+    // every name box gets the same two-line height, so the scores line up across the row
+    var hs = names.map(function(el){ return el.scrollHeight; }), h = Math.max.apply(null, hs);
+    names.forEach(function(el, k){ el.style.paddingTop = Math.floor((h - hs[k]) / 2) + "px"; el.style.minHeight = h + "px"; });   // one-line names sit in the middle
+  } else setAll(one, false);
 }
 function topbarHTML(){
   var hosts = hostOnline();
@@ -695,7 +703,7 @@ function openMenu(){
     '<button class="btn" data-mn="setup">⚙ Back to setup (this game stays saved)</button>' +
     '<button class="btn" data-mn="finish-by">⏱ ' + (S.endAt ? "Change or clear the finish-by time" : "Set a finish-by time") + '</button>' +
     '<button class="btn" data-mn="theme">🌓 Light / dark</button>' +
-    '<button class="btn ghost" data-m="close">Close</button></div><p class="dim small">Keys: Space = main button · C correct · W wrong · R show answer · U undo · 1–8 buzz for a team · J join · F full screen</p>');
+    '<button class="btn ghost" data-m="close">Close</button></div><p class="dim small">Keys: Space = main button · C correct · W wrong · R show answer · U undo · 1–9 and 0 buzz for a team · J join · F full screen</p>');
   $$("[data-mn]", m).forEach(function(el){
     el.onclick = function(){
       var w = el.getAttribute("data-mn"); closeModal();
@@ -744,7 +752,7 @@ function boardKey(e){
   var bs = controls().btns, b = null;
   for(var i=0;i<bs.length;i++) if(bs[i].key===want){ b = bs[i]; break; }
   if(b){ e.preventDefault(); runControl(b); return; }
-  if(/^[1-8]$/.test(k) && S.phase==="open"){ collectBuzz(+k - 1, performance.now()); return; }
+  if(/^[0-9]$/.test(k) && S.phase==="open"){ var kt = k==="0" ? 9 : +k - 1; if(kt < S.teams.length) collectBuzz(kt, performance.now()); return; }
   if(want==="U" || ((e.ctrlKey || e.metaKey) && k==="z")){ e.preventDefault(); act("undo"); return; }
   if(want==="F") toggleFullscreen();
   if(want==="J") openJoin();

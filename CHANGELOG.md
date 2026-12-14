@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.1.0 — December 2026
+- **Up to 10 teams** (was 8), with two new team colors. Keys 1–9 and 0 buzz in for a team without a device.
+- With many teams or long names, team names wrap onto two lines instead of shrinking, and every score stays on one line across the scoreboard.
 - **Who picks next:** new setup option. "Take turns" (the new default) moves the ★ to the next team after every clue; "Last correct answer" is the TV-show rule.
 - Shorter option labels on the setup screen so nothing gets cut off.
 - Every browser now connects to the Raven Trivia Questions Google Sheet by default (no setup per browser).

@@ -94,7 +94,7 @@ function playLoop(name, vol){
 function stopLoop(){ if(LOOP){ try{ LOOP.pause(); }catch(e){} } LOOP = null; LOOP_NAME = ""; }
 
 /* ---------- a different buzzer pitch for every team ---------- */
-var BUZZ_PITCH = [523, 587, 659, 784, 880, 1047, 1175, 1319];
+var BUZZ_PITCH = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1397, 1568];
 function buzzSound(team){
   if(!soundOn()) return;
   var f = BUZZ_PITCH[(team||0) % BUZZ_PITCH.length];

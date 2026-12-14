@@ -29,6 +29,9 @@ Devices connect to the board with PeerJS (the same approach as Grudgeball's remo
 7. **Results** screen, then **Play this set again** or back to setup.
 
 ### On the board
+- **Audience-help penalty:** tap a team's score card → ⚠ Audience-help penalty, or use the ⚠ button next to the team on the host remote. The amount is set in Rules (default 200). ↶ undoes it.
+- **Practice mode:** tick the checkbox under NEW GAME; robots play every team without a device. Turn it off any time from ☰.
+- **Results history:** 🏆 on the setup screen (or ☰ in a game). Saved on this board's browser; download as a .csv spreadsheet.
 - Tap a team's score card: ± points, give control, rename, or type a team's final wager.
 - While the buzzers are open, tapping a score card (or pressing 1–9, and 0 for Team 10) buzzes in for a team that has no device.
 - **Finish-by time** (setup, or ☰ → Set a finish-by time, or tap the ⏱ clock): the top bar counts down, and near the end the board offers **Go to the final round**.
@@ -65,6 +68,7 @@ Final: Famous Composers | | He kept composing after he lost his hearing. | Beeth
 ## Files
 - `src/index.src.html` — page shell and all CSS
 - `src/core.js` — helpers, set parser, Google Sheet reader, sounds
+- `src/extras.js` — practice robots, audience-help penalty, results history
 - `src/fx.js` — buzz flash, score animations, confetti, snow, looping music, per-team buzzer pitches
 - `src/net.js` — PeerJS host and client
 - `src/board.js` — game state, every action (`act`), the control bar, the board screens

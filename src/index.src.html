@@ -332,6 +332,26 @@ body.theme-winter{background:radial-gradient(ellipse at 50% -20%,#1d5a8f,#061a33
 .theme-winter .ddtitle,.theme-winter .fintitle,.theme-winter .wintitle{color:#e6f6ff;text-shadow:4px 4px 0 #0a2c55,0 0 30px rgba(160,220,255,0.7)}
 .theme-winter .podscore{color:#bfe8ff}
 
+
+/* ---------- v1.2: penalty, practice, history, big answers ---------- */
+.flash.penalty{background:#c4161c;animation:flash 2.5s ease-out forwards}
+.flash.penalty .flash-in{animation:flashname 2.5s ease-out forwards}
+.flash.penalty .flash-name{font-size:clamp(48px,11vh,130px)}
+.pen-icon{font-family:var(--hl);font-size:clamp(40px,9vh,100px);color:#ffe066;letter-spacing:4px}
+.practice-badge{font-family:var(--hl);font-size:15px;letter-spacing:1px;background:#6b4bd6;color:#fff;border-radius:8px;padding:3px 10px;margin-left:10px;white-space:nowrap}
+.startrow .chk.practice{justify-content:center;margin-top:12px;color:var(--dim)}
+.studentjoin{text-align:center;margin:18px 0 4px;font-size:14px}
+.studentjoin a{color:var(--dim);text-decoration:underline}
+.tbiganswer{background:linear-gradient(180deg,#1638b8,#0b2280);border:3px solid var(--gold);border-radius:14px;padding:12px 16px;text-align:center;color:#fff}
+.tbiganswer small{display:block;font-family:var(--hl);letter-spacing:4px;color:var(--gold);font-size:14px}
+.tbiganswer div{font-family:var(--hl);font-size:clamp(30px,7vw,54px);line-height:1.1;color:var(--gold2);text-shadow:2px 2px 0 #000;word-wrap:break-word}
+.theme-winter .tbiganswer{background:linear-gradient(180deg,#1f74c2,#0c3d7a);border-color:#bfe8ff} .theme-winter .tbiganswer div{color:#e6f6ff}
+.hlist{max-height:55vh;overflow:auto;margin:8px 0}
+.hrow{border-bottom:1px solid var(--line);padding:8px 0}
+.hhead2{display:flex;align-items:center;gap:10px} .hhead2 .btn{margin-left:auto}
+.hteams{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hb .btn.bad{background:var(--bad)}
+
 @media (max-width:700px){
   .clue-head{font-size:18px} .clue-head .val{font-size:22px} .status{font-size:24px} .status.who{font-size:30px}
   .team .tname{font-size:14px} .ctrl .btn{font-size:16px;padding:9px 12px}
@@ -352,6 +372,7 @@ body.theme-winter{background:radial-gradient(ellipse at 50% -20%,#1d5a8f,#061a33
 <!--INLINE:src/net.js-->
 <!--INLINE:src/board.js-->
 <!--INLINE:src/setup.js-->
+<!--INLINE:src/extras.js-->
 <!--INLINE:src/team.js-->
 <!--INLINE:src/host.js-->
 <!--INLINE:src/main.js-->

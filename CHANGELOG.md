@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — December 14, 2026
+- **Audience-help penalty:** a ⚠ button for each team on the host remote (and in a team's score-card menu on the board) takes away a set number of points (100/200/300/500, chosen in Rules; default 200). The board flashes "PENALTY — No help from the audience!" and the team's iPad gets a warning. ↶ Undo gives the points back.
+- **Practice mode:** a checkbox under NEW GAME. Robots buzz in, make Daily Double and final wagers, and type final answers for every team without a device, so you can rehearse alone. A PRACTICE badge shows in the top bar, and it can be switched off from the ☰ menu. It's never remembered between visits, and practice games aren't saved.
+- **Results history:** every finished game is saved on the board (date, question set, every team's score, winner). Open it from 🏆 Results history on the setup screen or the ☰ menu; download it as a spreadsheet (.csv) or delete games.
+- **Big answers on the iPads:** after each clue (and after the final), the answer shows first in large letters, with the clue underneath.
+- The student join link moved from the top of the setup screen to the bottom and now reads "On a student iPad? Tap here to join a game".
+- The setup screen no longer redraws while you're typing a team name (a background check of the Google Sheet could make typing get lost).
+
 ## 1.1.0 — December 14, 2026
 - The preview at /beta/ is now the main version; /beta/ is gone.
 - Teams can no longer rename themselves from their devices; only the teacher can rename a team (tap its score card).

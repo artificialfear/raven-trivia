@@ -16,7 +16,7 @@ function teamApp(code){
   document.body.className = "teammode";
   var ST = null, STATUS = { s:"wait", msg:"Connecting…" };
   var myTeam = store.get("rt_team_" + code, null);
-  var earlyUntil = 0, pending = false, lastBodyKey = "", timerRecv = 0, sentFinal = "", lastPhase = "", lastHeard = Date.now(), curTheme = null;
+  var earlyUntil = 0, pending = false, lastBodyKey = "", timerRecv = 0, sentFinal = "", lastPhase = "", lastHeard = Date.now(), curTheme = null, lastPen = null;
   var net = NetClient(code, {
     onStatus: function(s, msg){ STATUS = { s:s, msg:msg }; renderConn(); },
     onOpen: function(){ net.send({ type:"hello", role:"team", dev:deviceId(), team:myTeam }); },
@@ -26,6 +26,7 @@ function teamApp(code){
       if(!d || d.type!=="state") return;
       var prev = ST; ST = d; timerRecv = Date.now();
       if(ST.theme!==curTheme){ curTheme = ST.theme; applyGameTheme(ST.theme); }
+      if(ST.pen && ST.pen.at!==lastPen){ lastPen = ST.pen.at; if(ST.pen.t===ST.you){ SYNTH.wrong(); toast("\u26a0 Penalty \u2212" + fmtPts(ST.pen.amt) + ": no help from the audience!", "bad", 5000); } }
       if(ST.you!=null && ST.you!==myTeam){ myTeam = ST.you; store.set("rt_team_" + code, myTeam); }
       if(prev && prev.phase!==ST.phase) pending = false;
       if(ST.phase!==lastPhase){ onPhase(prev); lastPhase = ST.phase; }
@@ -69,6 +70,7 @@ function teamApp(code){
     return '<div class="tclue"><div class="tch"><span>' + esc(c.cat) + '</span><b>' + (ST.phase==="dd-clue" || (c.dd && ST.dd) ? "Daily Double" : fmtPts(c.v)) + '</b></div>' + (c.img ? imgTag(c.img, "tpic") : '') + '<div class="tcq">' + esc(c.q) + '</div>' +
       (c.a ? '<div class="tca"><small>ANSWER</small>' + esc(c.a) + '</div>' : '') + '</div>';
   }
+  function bigAnswer(a){ return '<div class="tbiganswer"><small>ANSWER</small><div>' + esc(a || "(no answer written)") + '</div></div>'; }
   function timerBar(){ return ST.timer ? '<div class="timer"><div class="tbar"><i id="tfill"></i></div><span id="tnum"></span></div>' : ''; }
 
   // body pieces that hold an input are only rebuilt when their key changes, so typing isn't interrupted
@@ -102,7 +104,9 @@ function teamApp(code){
       if(ST.result && ST.result.t===you) r = '<div class="tres good">✓ Correct! +' + fmtPts(ST.result.d) + '</div>';
       else if(w) r = '<div class="tres bad">✗ Not quite' + (w.d ? " −" + fmtPts(w.d) : "") + '</div>';
       else if(ST.result) r = '<div class="tres">' + esc(ST.teams[ST.result.t].name) + ' got it</div>';
-      return { key:null, html:(ST.clue ? clueCard(ST.clue) : '') + r };
+      // the answer comes first and big; the clue is underneath for reference
+      var c = ST.clue, plain = c ? { cat:c.cat, v:c.v, q:c.q, dd:c.dd, img:c.img } : null;
+      return { key:null, html:(c ? bigAnswer(c.a) : '') + r + (plain ? clueCard(plain) : '') };
     }
     if(P==="dd-wager"){
       var dd = ST.dd;
@@ -127,7 +131,7 @@ function teamApp(code){
     }
     if(P==="final-judge"){
       var f3 = ST.fin, res = f3.judged===true ? '<div class="tres good">✓ Correct!' + (f3.wager ? ' +' + fmtPts(f3.wager) : '') + '</div>' : f3.judged===false ? '<div class="tres bad">✗ Not quite' + (f3.wager ? ' −' + fmtPts(f3.wager) : '') + '</div>' : '<div class="tmsg">Judging… watch the board!</div>';
-      return { key:null, html:'<div class="tmsg big">FINAL ROUND</div><div class="tmsg">Your answer: <b>' + (f3.answer ? esc(f3.answer) : "<i>(none)</i>") + '</b> · bet ' + fmtPts(f3.wager||0) + '</div>' + res + (f3.correct ? '<div class="tca"><small>ANSWER</small>' + esc(f3.correct) + '</div>' : '') };
+      return { key:null, html:'<div class="tmsg big">FINAL ROUND</div><div class="tmsg">Your answer: <b>' + (f3.answer ? esc(f3.answer) : "<i>(none)</i>") + '</b> · bet ' + fmtPts(f3.wager||0) + '</div>' + res + (f3.correct ? bigAnswer(f3.correct) : '') };
     }
     if(P==="end"){
       var order = ST.teams.map(function(_, i){ return i; }).sort(function(a, b){ return ST.teams[b].score - ST.teams[a].score; });

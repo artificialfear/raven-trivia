@@ -16,6 +16,7 @@
   document.addEventListener("keydown", boardKey);
   setInterval(boardTick, 200);
   setInterval(heartbeat, 1500);
+  setInterval(robotTick, 250);
   // a game left running (a refresh, or the board went to sleep) comes straight back
   if(S && S.phase!=="end"){ startNet(); renderGame(); }
   else renderSetup();

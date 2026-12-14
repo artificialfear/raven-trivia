@@ -34,7 +34,7 @@ function hostApp(code, key){
     if(!ST){ b.innerHTML = '<div class="tmsg">Connecting to the board…</div>'; return; }
     if(ST.phase==="none"){ b.innerHTML = '<div class="tmsg big">No game is running.</div><div class="tmsg">Start a game on the board; this remote will follow along.</div>'; return; }
     var P = ST.phase, c = ST.controls, h = '<div class="hgrid"><div class="hmain">';
-    h += '<div class="hphase">' + esc(PH[P] || P) + (ST.endLeft!=null ? ' <span class="hclock' + (ST.endLeft <= 300000 ? " warn" : "") + '">\u23f1 ' + Math.max(0, Math.round(ST.endLeft/60000)) + ' min left</span>' : '') + '</div>';
+    h += '<div class="hphase">' + (ST.practice ? '<span class="practice-badge">\ud83e\udd16 PRACTICE</span> ' : '') + esc(PH[P] || P) + (ST.endLeft!=null ? ' <span class="hclock' + (ST.endLeft <= 300000 ? " warn" : "") + '">\u23f1 ' + Math.max(0, Math.round(ST.endLeft/60000)) + ' min left</span>' : '') + '</div>';
     if(ST.clue && ["reading","open","answering","reveal","dd-wager","dd-clue"].indexOf(P)>=0){
       h += '<div class="tclue"><div class="tch"><span>' + esc(ST.clue.cat) + '</span><b>' + (ST.clue.dd ? "Daily Double" : fmtPts(ST.clue.v)) + '</b></div>' +
         (P==="dd-wager" ? '<div class="tcq dim">(clue hidden from the room until the wager is in)</div>' : '') +
@@ -62,7 +62,8 @@ function hostApp(code, key){
         '<div class="hs' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</div><div class="hb">' +
         (P==="open" && (ST.locked||[]).indexOf(i)<0 ? '<button class="btn sm good" data-hb="' + i + '">Buzz</button>' : '') +
         '<button class="btn sm" data-adj="' + i + ',' + v + '">+' + fmtPts(v) + '</button><button class="btn sm" data-adj="' + i + ',' + (-v) + '">−' + fmtPts(v) + '</button>' +
-        '<button class="btn sm" data-ctl="' + i + '" title="Give control">★</button></div></div>';
+        '<button class="btn sm" data-ctl="' + i + '" title="Give control">★</button>' +
+        (P!=="end" ? '<button class="btn sm bad" data-pen="' + i + '" title="Audience-help penalty">⚠ \u2212' + fmtPts(ST.penaltyAmt || 200) + '</button>' : '') + '</div></div>';
     }).join("") +
       '<div class="row wrap"><button class="btn" data-h="undo"' + (ST.undo ? '' : ' disabled') + '>↶ Undo</button>' +
       (ST.hasFinal && ["board","reveal"].indexOf(P)>=0 ? '<button class="btn ghost" data-h="skipToFinal">Skip to final</button>' : '') +
@@ -91,6 +92,7 @@ function hostApp(code, key){
     }; });
     $$("[data-pick]").forEach(function(el){ el.onclick = function(){ var p = el.getAttribute("data-pick").split(","); act("pick", [+p[0], +p[1]]); }; });
     $$("[data-adj]").forEach(function(el){ el.onclick = function(){ var p = el.getAttribute("data-adj").split(","); act("adj", [+p[0], +p[1]]); }; });
+    $$("[data-pen]").forEach(function(el){ el.onclick = function(){ act("penalty", [+el.getAttribute("data-pen")]); toast("\u26a0 Penalty given", "bad", 1500); }; });
     $$("[data-ctl]").forEach(function(el){ el.onclick = function(){ act("control", +el.getAttribute("data-ctl")); }; });
     $$("[data-hb]").forEach(function(el){ el.onclick = function(){ act("buzz", +el.getAttribute("data-hb")); }; });
     $$("[data-h]").forEach(function(el){ el.onclick = function(){ act(el.getAttribute("data-h")); }; });

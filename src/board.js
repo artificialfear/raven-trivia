@@ -2,7 +2,7 @@
    BOARD — the game itself, shown on the ViewBoard. It is the host:
    it owns the game state, judges buzz order, and sends each device its own view.
 ============================================================ */
-var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, openAfter:"auto", buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, pickRule:"turns", look:"auto", finishBy:"" };
+var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, openAfter:"auto", buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, pickRule:"turns", look:"auto", finishBy:"", penaltyAmt:200 };
 var CFG = Object.assign({}, CFG_DEFAULT, store.get("rt_cfg", {}));
 function saveCfg(){ store.set("rt_cfg", CFG); }
 var BUILTIN = window.BUILTIN_SETS || {};
@@ -75,7 +75,7 @@ function newGame(){
   S = { v:1, set:CFG.set, cats:cats, final: CFG.finalOn ? p.fin : null, teams:teams,
         control: CFG.pickRule==="turns" ? 0 : Math.floor(Math.random()*teams.length), phase:"lobby", cur:null, locked:[], buzzes:[], wrongs:[],
         answering:null, result:null, ddTeam:null, wager:null, timer:null, timedOut:false, fin:null,
-        opts:{ pickRule:CFG.pickRule, penalty:CFG.penalty, autoOpen:CFG.autoOpen, openAfter:CFG.openAfter, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs },
+        opts:{ pickRule:CFG.pickRule, penalty:CFG.penalty, autoOpen:CFG.autoOpen, openAfter:CFG.openAfter, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs, practice:PRACTICE_NEXT, penaltyAmt:CFG.penaltyAmt },
         started: Date.now(), theme: CFG.look==="auto" ? (p.theme || "classic") : CFG.look, endAt: CFG.finishByDay===new Date().toDateString() ? finishTime(CFG.finishBy) : null, endWarned:false };
   UNDO = []; PREV_SCORES = null;
   preloadImages(cats.reduce(function(a, C){ return a.concat(C.clues.map(function(x){ return x.img; })); }, []).concat(S.final ? [S.final.img] : []));
@@ -207,6 +207,14 @@ function act(a, x){
     case "finalShowAns": if(P!=="final-judge") return; S.fin.showAns = true; break;
     case "finish": if(P==="end") return; snap(); S.phase = "end"; S.timer = null; S.cur = null; sfx("win"); break;
     case "finishBy": S.endAt = x ? finishTime(x) : null; S.endWarned = false; if(x && !S.endAt){ toast("That time has already passed", "bad"); return; } break;
+    case "penalty": {   // audience helped: take points away (undoable)
+      if(!x || !S.teams[x[0]] || P==="end") return;
+      var pamt = x[1] ? clamp(x[1], 1, 100000) : penaltyAmount();
+      snap(); S.teams[x[0]].score -= pamt; S.penalty = { t:+x[0], amt:pamt, at:Date.now() };
+      flashPenalty(+x[0], pamt); sfx("wrong");
+      break;
+    }
+    case "practice": S.opts.practice = !S.opts.practice; toast(S.opts.practice ? "\ud83e\udd16 Practice robots on" : "Practice robots off"); break;
     case "again": if(newGame()){ toast("New game with " + esc(CFG.set)); } break;
     default: return;
   }
@@ -342,7 +350,7 @@ function teamView(team){
     clue: shown ? { cat:curCat(), v:cl.v, q:cl.q, a: P==="reveal" ? cl.a : null, dd:!!cl.dd, img:cl.img||"" } : null, theme:S.theme,
     locked:S.locked, answering:S.answering, buzzes: P==="answering" ? S.buzzes : [], result: P==="reveal" ? S.result : null, wrongs: P==="reveal" ? S.wrongs : [],
     dd: (P==="dd-wager" || P==="dd-clue") ? { team:S.ddTeam, max:ddMax(S.ddTeam), wager:S.wager, cat:curCat(), v: cl ? cl.v : 0 } : null,
-    fin: finInfo(team, false), timer: timerInfo() };
+    fin: finInfo(team, false), timer: timerInfo(), pen: S.penalty && Date.now() - S.penalty.at < 10000 ? S.penalty : null };
 }
 function hostView(){
   if(!S) return { type:"state", role:"host", phase:"none", room:ROOM.code };
@@ -351,7 +359,7 @@ function hostView(){
     grid: S.cats.map(function(C){ return { name:C.name, clues:C.clues.map(function(x){ return { v:x.v, used:x.used, dd:x.dd }; }) }; }),
     clue: cl ? { cat:curCat(), v:cl.v, q:cl.q, a:cl.a, dd:!!cl.dd, img:cl.img||"" } : null, endLeft: endLeft(),
     answering:S.answering, locked:S.locked, buzzes:S.buzzes, result:S.result, wrongs:S.wrongs, ddTeam:S.ddTeam, wager:S.wager,
-    fin: finInfo(null, true), controls: controls(), timer: timerInfo(), undo: UNDO.length, hasFinal: !!S.final, left: remainingClues() };
+    fin: finInfo(null, true), controls: controls(), timer: timerInfo(), undo: UNDO.length, penaltyAmt: penaltyAmount(), practice: robotOn(), hasFinal: !!S.final, left: remainingClues() };
 }
 var syncQ = false;
 function sync(){ if(syncQ) return; syncQ = true; setTimeout(function(){ syncQ = false; PEERS.forEach(sendTo); }, 0); }
@@ -448,6 +456,7 @@ function renderGame(){
   if(ZOOM_FROM && (P==="reading" || P==="dd-wager")) zoomFromTile($(".main .cluebox"), ZOOM_FROM);
   ZOOM_FROM = null;
   animateScores(S.teams);
+  if(entered && P==="end") saveResult();
   if(entered && P==="end") confetti(S.teams.map(function(t){ return t.color; }).concat(["#f5c518", "#ffffff", "#ffe27a"]));
   if(P==="final-clue") playLoop("think", 0.6); else stopLoop();
 }
@@ -491,7 +500,7 @@ function fitTeamNames(){
 }
 function topbarHTML(){
   var hosts = hostOnline();
-  return '<div class="top"><div class="brand">RAVEN <b>TRIVIA</b></div><div class="setname">' + esc(S.set) + '</div><div class="sp"></div>' +
+  return '<div class="top"><div class="brand">RAVEN <b>TRIVIA</b></div><div class="setname">' + esc(S.set) + '</div>' + (robotOn() ? '<span class="practice-badge">\ud83e\udd16 PRACTICE</span>' : '') + '<div class="sp"></div>' +
     '<button class="topbtn endclock" id="endclock" data-tb="endclock" title="Finish-by time" style="display:none"></button>' +
     '<button class="topbtn" data-tb="join" title="Join (J)"><span class="netdot ' + NETSTAT.s + '"></span>📱 Join <b class="code">' + ROOM.code + '</b></button>' +
     '<button class="topbtn' + (hosts ? " on" : "") + '" data-tb="host" title="Run the game from an iPad">🎛 Host</button>' +
@@ -534,7 +543,7 @@ function scoresHTML(){
     return '<button class="team ' + cls.join(" ") + '" data-team="' + i + '" style="--tc:' + t.color + '">' +
       '<div class="tname">' + (S.control===i && ["board","reveal","lobby"].indexOf(P)>=0 ? '<span class="star">★</span>' : '') + esc(t.name) + '</div>' +
       '<div class="tscore' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</div>' +
-      '<div class="tmeta">' + (dev ? '<span class="dev">📱' + (dev>1 ? "×" + dev : "") + '</span>' : devOffline(i) ? '<span class="offdev">● offline</span>' : '<span class="nodev">no device</span>') + (tag ? ' <span class="tag">' + tag + '</span>' : '') + '</div></button>';
+      '<div class="tmeta">' + (dev ? '<span class="dev">📱' + (dev>1 ? "×" + dev : "") + '</span>' : isRobot(i) ? '<span class="dev">🤖 robot</span>' : devOffline(i) ? '<span class="offdev">● offline</span>' : '<span class="nodev">no device</span>') + (tag ? ' <span class="tag">' + tag + '</span>' : '') + '</div></button>';
   }).join("") + '</div>';
 }
 function gridHTML(){
@@ -664,6 +673,7 @@ function teamMenu(i){
   if(P==="dd-wager") extra += '<button class="btn" data-tm="dd">🎯 They picked the Daily Double</button>';
   var m = modal('<h2 style="color:' + t.color + '">' + esc(t.name) + '</h2><p class="dim">Score: <b>' + fmtPts(t.score) + '</b> · ' + plural(devCount(i), "device") + '</p>' +
     '<div class="row wrap"><button class="btn good" data-tm="plus">+' + fmtPts(v) + '</button><button class="btn bad" data-tm="minus">−' + fmtPts(v) + '</button><button class="btn" data-tm="custom">± Other amount…</button></div>' +
+    '<div class="row wrap"><button class="btn bad" data-tm="penalty">\u26a0 Audience-help penalty \u2212' + fmtPts(penaltyAmount()) + '</button></div>' +
     '<div class="row wrap"><button class="btn" data-tm="control">★ Give them control (they pick next)</button>' + extra + '</div>' +
     '<div class="row"><input type="text" id="tmName" maxlength="20" value="' + esc(t.name) + '" style="flex:1"><button class="btn" data-tm="rename">Rename</button></div>' +
     '<div class="row"><button class="btn ghost" data-m="close">Close</button></div>');
@@ -674,6 +684,7 @@ function teamMenu(i){
       else if(w==="minus"){ act("adj", [i, -v]); closeModal(); }
       else if(w==="custom") askNumber("Change " + t.name + "'s score", "Type a positive number to add or a negative number to subtract.", v, -100000, 100000, function(n){ act("adj", [i, n]); });
       else if(w==="control"){ act("control", i); closeModal(); }
+      else if(w==="penalty"){ closeModal(); act("penalty", [i]); }
       else if(w==="rename"){ act("rename", [i, $("#tmName", m).value]); closeModal(); }
       else if(w==="fw") askNumber("Final wager for " + t.name, "0 to " + fmtPts(finMax(i)), 0, 0, finMax(i), function(n){ act("finalWager", [i, n]); });
       else if(w==="dd"){ act("ddTeam", i); closeModal(); }
@@ -707,8 +718,10 @@ function openMenu(){
     '<button class="btn" data-mn="again">↻ Restart this set from zero</button>' +
     '<button class="btn" data-mn="setup">⚙ Back to setup (this game stays saved)</button>' +
     '<button class="btn" data-mn="finish-by">⏱ ' + (S.endAt ? "Change or clear the finish-by time" : "Set a finish-by time") + '</button>' +
+    '<button class="btn" data-mn="practice">\ud83e\udd16 Practice robots: ' + (robotOn() ? "ON (tap to turn off)" : "off (tap to turn on)") + '</button>' +
+    '<button class="btn" data-mn="history">\ud83c\udfc6 Results history</button>' +
     '<button class="btn" data-mn="theme">🌓 Light / dark</button>' +
-    '<button class="btn ghost" data-m="close">Close</button></div><p class="dim small">Keys: Space = main button · C correct · W wrong · R show answer · U undo · 1–9 and 0 buzz for a team · J join · F full screen</p>');
+    '<button class="btn ghost" data-m="close">Close</button></div><p class="dim small">Tap a team’s score card for a penalty, points, or control. Keys: Space = main button · C correct · W wrong · R show answer · U undo · 1–9 and 0 buzz for a team · J join · F full screen</p>');
   $$("[data-mn]", m).forEach(function(el){
     el.onclick = function(){
       var w = el.getAttribute("data-mn"); closeModal();
@@ -717,6 +730,8 @@ function openMenu(){
       else if(w==="again") confirmBox("Restart from zero?", "Every score goes back to 0 and the board is reset.", "Restart", function(){ act("again"); });
       else if(w==="setup") renderSetup();
       else if(w==="theme"){ toggleTheme(); }
+      else if(w==="practice") act("practice");
+      else if(w==="history") openHistory();
       else if(w==="finish-by") askFinishBy();
     };
   });

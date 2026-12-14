@@ -34,7 +34,11 @@ function syncSheet(quiet){
     SHEET.error = e.message; store.set("rt_sheet", SHEET);
     if(!quiet) toast("📄 " + esc(e.message), "bad", 5000);
     return false;
-  }).then(function(r){ if(SCREEN==="setup") renderSetup(); return r; });
+  }).then(function(r){
+    var a = document.activeElement, typing = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.closest && a.closest("#setup");
+    if(SCREEN==="setup" && !typing) renderSetup();   // while a name is being typed, the new set list shows on the next redraw
+    return r;
+  });
 }
 function openSheetPanel(){
   var m = modal('<h2>📄 Question sets from a Google Sheet</h2>' +
@@ -126,6 +130,9 @@ function openHowTo(){
     '<li><b>Final round:</b> every team wagers up to its score, sees the clue, and types its answer. You reveal and judge each team, lowest score first.</li>' +
     '<li>Tap a team\'s score card to fix its score, give it control, or rename it. While buzzers are open, tapping a card buzzes in for a team without a device (or press 1–9, and 0 for Team 10).</li>' +
     '<li><b>🎛 Host</b> lets you run everything from your own iPad, with the answers shown privately.</li>' +
+    '<li><b>\u26a0 Penalty:</b> if a team gets help from the audience, tap its score card (or use the \u26a0 button on the host remote) to take away the penalty amount set in Rules. \u21b6 undoes it.</li>' +
+    '<li><b>\ud83e\udd16 Practice mode</b> (checkbox under NEW GAME): robots buzz, wager and answer for every team without a device, so you can rehearse alone. Practice games aren\'t saved to Results history.</li>' +
+    '<li><b>\ud83c\udfc6 Results history</b> keeps every finished game on this board; download it as a spreadsheet.</li>' +
     '<li>The game is saved on this board, so a refresh picks up where you left off. ↶ undoes the last scoring.</li></ul>' +
     '<div class="row"><button class="btn good" data-m="close">Got it</button></div>', { wide:true });
 }
@@ -146,7 +153,7 @@ function renderSetup(){
   for(var i=0;i<CFG.nTeams;i++) tn += '<div class="tin" style="--tc:' + TEAM_COLORS[i] + '"><span class="dot"></span><input type="text" data-tn="' + i + '" maxlength="20" value="' + esc(CFG.teams[i]||"") + '" placeholder="Team ' + (i+1) + '"></div>';
   $("#app").innerHTML = '<div id="setup">' +
     '<header class="sh"><div class="brand big">RAVEN <b>TRIVIA</b></div><div class="sp"></div>' +
-      '<a class="btn ghost sm" href="?join">📱 Join as a team</a><button class="btn ghost sm" id="themeBtn" title="Light / dark">🌓</button>' +
+      '<button class="btn ghost sm" id="histBtn">🏆 Results history' + (historyList().length ? ' (' + historyList().length + ')' : '') + '</button><button class="btn ghost sm" id="themeBtn" title="Light / dark">🌓</button>' +
       (fsSupported() ? '<button class="btn ghost sm" id="fsBtn" title="Full screen">⛶</button>' : '') + '</header>' +
     (resume ? '<div class="card resume"><div><b>Game in progress:</b> ' + esc(S.set) + '<br><span class="dim">' + S.teams.map(function(t){ return esc(t.name) + " " + fmtPts(t.score); }).join(" · ") + '</span></div><button class="btn good" id="resumeBtn">⟲ Resume game</button></div>' : '') +
     '<div class="cards">' +
@@ -164,6 +171,7 @@ function renderSetup(){
       '<label>Daily Doubles</label>' + sel("optDD", [0,1,2,3], CFG.dd, function(v){ return v ? v + " hidden" : "None"; }) +
       '<label>Who picks next</label>' + sel("optPick", ["turns","correct"], CFG.pickRule, function(v){ return v==="turns" ? "Take turns" : "Last correct answer"; }) +
       '<label>Wrong answers</label>' + sel("optPen", ["1","0"], CFG.penalty ? "1" : "0", function(v){ return v==="1" ? "Lose points" : "Cost nothing"; }) +
+      '<label>Audience-help penalty</label>' + sel("optPenAmt", PENALTY_AMOUNTS, CFG.penaltyAmt, function(v){ return "\u2212" + v + " points"; }) +
       '<label>Open buzzers</label>' + sel("optAuto", ["tap","0","2","4","6","8","auto"], CFG.autoOpen ? String(CFG.openAfter==null ? "auto" : CFG.openAfter) : "tap", function(v){ return v==="tap" ? "When I tap" : v==="0" ? "Right away" : v==="auto" ? "By clue length" : "After " + v + " seconds"; }) +
       '<label>Time to buzz in</label>' + sel("optBuzz", [5,10,15,20,0], CFG.buzzSecs, secs) +
       '<label>Time to answer</label>' + sel("optAns", [5,10,15,20,0], CFG.answerSecs, secs) +
@@ -172,7 +180,9 @@ function renderSetup(){
       '<label>Look</label>' + sel("optLook", ["auto","classic","winter"], CFG.look, function(v){ return v==="auto" ? "From the set" + (p.theme && p.theme!=="classic" ? " (" + p.theme + ")" : "") : v==="winter" ? "\u2744 Winter" : "Classic"; }) +
       '<label>Finish by</label><div class="row wrap" style="margin:0;gap:4px"><input type="time" id="optFinish" value="' + esc(CFG.finishByDay===new Date().toDateString() ? CFG.finishBy : "") + '"><span class="dim small" style="width:100%">optional \u2014 the board counts down and tells you when to start the final round</span></div>' +
     '</div></div></div>' +
-    '<div class="startrow"><button class="btn huge good" id="startBtn"' + (p.cats.length ? '' : ' disabled') + '>▶ NEW GAME</button></div>' +
+    '<div class="startrow"><button class="btn huge good" id="startBtn"' + (p.cats.length ? '' : ' disabled') + '>▶ NEW GAME</button>' +
+      '<label class="chk practice"><input type="checkbox" id="practiceChk"' + (PRACTICE_NEXT ? " checked" : "") + '> 🤖 Practice mode: robots play every team without a device (results aren\'t saved)</label></div>' +
+    '<div class="studentjoin"><a href="?join">📱 On a student iPad? Tap here to join a game</a></div>' +
     '<footer class="dim small">Raven Trivia v' + esc(window.APP_VERSION) + ' · made by Mr. Graham for LYP · <a href="#" id="howLink">How it works</a></footer></div>';
 
   function on(id, ev, fn){ var el = $("#" + id); if(el) el.addEventListener(ev, fn); }
@@ -190,6 +200,9 @@ function renderSetup(){
   $$("[data-tn]").forEach(function(el){ el.addEventListener("input", function(){ CFG.teams[+el.getAttribute("data-tn")] = el.value; saveCfg(); }); });
   on("optDD", "change", function(e){ CFG.dd = +e.target.value; saveCfg(); });
   on("optPick", "change", function(e){ CFG.pickRule = e.target.value; saveCfg(); });
+  on("optPenAmt", "change", function(e){ CFG.penaltyAmt = +e.target.value; saveCfg(); });
+  on("practiceChk", "change", function(e){ PRACTICE_NEXT = e.target.checked; });
+  on("histBtn", "click", openHistory);
   on("optPen", "change", function(e){ CFG.penalty = e.target.value==="1"; saveCfg(); });
   on("optAuto", "change", function(e){ var v = e.target.value; CFG.autoOpen = v!=="tap"; if(v!=="tap") CFG.openAfter = v; saveCfg(); });
   on("optBuzz", "change", function(e){ CFG.buzzSecs = +e.target.value; saveCfg(); });

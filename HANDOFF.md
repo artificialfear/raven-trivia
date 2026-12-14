@@ -25,6 +25,11 @@ Point a new session at this file to pick up where the last one left off. README.
 - Sets from a Google Sheet plus an in-app editor, like Grudgeball.
 - Repo name artificialfear/raven-trivia.
 
+## v1.2.0 (Dec 14, 2026)
+- src/extras.js: practice robots (`robotTick` every 250 ms; robots = teams with no live device while `S.opts.practice`; PRACTICE_NEXT is set by the setup checkbox and never saved), audience-help penalty (`act("penalty", [team, amount?])`, default `S.opts.penaltyAmt`; `S.penalty` is sent to team iPads for 10 s so the penalized team gets a warning), results history (`rt_history` in the board's localStorage, saved once per game on entering the end screen, never for practice games; CSV export).
+- Team iPads show the answer large (`.tbiganswer`) on the reveal screen and after the final.
+- syncSheet no longer re-renders the setup screen while a text box has focus (it used to eat typing).
+
 ## Technical notes
 - Fair buzzing: board pings every peer each 1.5 s (`heartbeat()`); pong round trips (last 7) → `oneWay(p)` = median/2, capped at 300 ms. Team buzzes go to `collectBuzz(t, arrival - oneWay)`; the first buzz opens a 150 ms window (`BUZZ_WINDOW_MS`), then `resolveBuzz()` sorts by corrected time and calls `act("buzz", [team, ts])` for each (first wins, rest are listed with ms behind). Board taps, 1–8 keys and host-remote buzzes use the same path with no correction.
 - Liveness: a peer is live if heard from in the last 5 s; `devCount` counts live peers only; `TEAM_SEEN` (memory) makes a missing device show "offline" instead of "no device". Peers silent for 20 s are closed. Team/host clients reconnect themselves if they hear nothing for 6 s (`NetClient.reconnect()`).

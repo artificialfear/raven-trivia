@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.9 — December 14, 2026
+- Teams can no longer rename themselves from their devices; only the teacher can rename a team (tap its score card).
+
 ## 1.0.8 — December 14, 2026
 - **Open buzzers** has more choices: When I tap, Right away, After 2/4/6/8 seconds, or By clue length.
 

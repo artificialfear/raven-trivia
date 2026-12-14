@@ -76,8 +76,7 @@ function teamApp(code){
     }
     if(P==="lobby" || P==="board"){
       var msg = P==="lobby" ? "You're in! Waiting for the game to start…" : ST.control===you ? "★ Your team picks the next clue!" : "Waiting for the next clue…";
-      return { key:"idle|" + P + "|" + you + "|" + ST.selfName + "|" + msg, html:'<div class="tmsg big">' + msg + '</div>' +
-        (ST.selfName ? '<div class="rename"><label>Team name</label><div class="row"><input type="text" id="rnIn" maxlength="20" value="' + esc(me().name) + '"><button class="btn" id="rnGo">Save</button></div></div>' : '') +
+      return { key:"idle|" + P + "|" + you + "|" + msg, html:'<div class="tmsg big">' + msg + '</div>' +
         '<div id="standLive"></div>' };
     }
     if(P==="reading" || P==="open" || P==="answering"){
@@ -142,7 +141,6 @@ function teamApp(code){
   }
   function bind(){
     $$("[data-claim]").forEach(function(el){ el.onclick = function(){ claim(+el.getAttribute("data-claim")); }; });
-    var rn = $("#rnGo"); if(rn) rn.onclick = function(){ var v = $("#rnIn").value.trim(); if(v){ send({ type:"rename", name:v }); toast("Saved!", "good", 1200); $("#rnIn").blur(); } };
     var wi = $("#wIn"), wr = $("#wRange");
     if(wi && wr){
       wi.oninput = function(){ wr.value = wi.value; };

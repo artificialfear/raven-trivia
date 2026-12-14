@@ -155,7 +155,7 @@ function renderSetup(){
       (SHEET.id ? '<div class="dim small">' + esc(sheetStatus()) + '</div>' : '') + '</div>' +
     '<div class="card"><h3>Teams</h3><div class="row"><label>Number of teams</label><div class="stepper"><button class="btn sm" id="tMinus">−</button><b>' + CFG.nTeams + '</b><button class="btn sm" id="tPlus">＋</button></div></div>' +
       '<div class="tgrid">' + tn + '</div>' +
-      '<label class="chk"><input type="checkbox" id="selfName"' + (CFG.selfName ? " checked" : "") + '> Teams can rename themselves on their device (until the first clue)</label></div>' +
+      '</div>' +
     '<div class="card"><h3>Rules</h3><div class="opts">' +
       '<label>Daily Doubles</label>' + sel("optDD", [0,1,2,3], CFG.dd, function(v){ return v ? v + " hidden" : "None"; }) +
       '<label>Who picks next</label>' + sel("optPick", ["turns","correct"], CFG.pickRule, function(v){ return v==="turns" ? "Take turns" : "Last correct answer"; }) +
@@ -182,7 +182,6 @@ function renderSetup(){
   on("tMinus", "click", function(){ CFG.nTeams = Math.max(2, CFG.nTeams - 1); saveCfg(); renderSetup(); });
   on("tPlus", "click", function(){ CFG.nTeams = Math.min(MAX_TEAMS, CFG.nTeams + 1); saveCfg(); renderSetup(); });
   $$("[data-tn]").forEach(function(el){ el.addEventListener("input", function(){ CFG.teams[+el.getAttribute("data-tn")] = el.value; saveCfg(); }); });
-  on("selfName", "change", function(e){ CFG.selfName = e.target.checked; saveCfg(); });
   on("optDD", "change", function(e){ CFG.dd = +e.target.value; saveCfg(); });
   on("optPick", "change", function(e){ CFG.pickRule = e.target.value; saveCfg(); });
   on("optPen", "change", function(e){ CFG.penalty = e.target.value==="1"; saveCfg(); });

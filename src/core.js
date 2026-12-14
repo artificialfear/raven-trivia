@@ -111,21 +111,28 @@ var isNum = function(s){ return /^\$?\d[\d,]*$/.test((s||"").trim()); };
 var num = function(s){ return parseInt(String(s).replace(/[$,]/g,""), 10) || 0; };
 var isDD = function(s){ return /^(dd|x|yes|y|true|daily ?double|✓|✔)$/i.test((s||"").trim()); };
 function parseSet(text){
-  var cats = [], byName = {}, warnings = [], fin = null, name = "";
+  var cats = [], byName = {}, warnings = [], fin = null, name = "", theme = "";
   (text||"").split(/\r?\n/).forEach(function(line, i){
     var l = line.trim(); if(!l) return;
-    if(l[0]==="#"){ var m = /^#\s*Set:\s*(.+)$/i.exec(l); if(m && !name) name = m[1].trim(); return; }
+    if(l[0]==="#"){
+      var m = /^#\s*Set:\s*(.+)$/i.exec(l); if(m && !name) name = m[1].trim();
+      var tm = /^#\s*Theme:\s*(\w+)/i.exec(l); if(tm) theme = tm[1].toLowerCase();
+      return;
+    }
     var c = splitCells(line);
     while(c.length && c[c.length-1]==="") c.pop();
     if(!c.length) return;
+    var th = /^theme\s*[:\-]?\s*(\w+)?$/i.exec(c[0]);   // "Theme: Winter" in column A (or "Theme" | "Winter")
+    if(th && c.length<=2){ theme = (th[1] || c[1] || "").toLowerCase().trim(); return; }
     if(/^category$/i.test(c[0]) || /^(clue|question)$/i.test(c[2]||"")) return;   // header row from a sheet
-    var cat, pts = "", q, a, dd = "";
+    var cat, pts = "", q, a, dd = "", img = "";
     if(c.length===3 && !isNum(c[1])){ cat = c[0]; q = c[1]; a = c[2]; }
-    else { cat = c[0]; pts = c[1]||""; q = c[2]||""; a = c[3]||""; dd = c[4]||""; }
+    else { cat = c[0]; pts = c[1]||""; q = c[2]||""; a = c[3]||""; dd = c[4]||""; img = imgURL(c[5]||""); }
+    if(dd && !isDD(dd) && !img && /^https?:\/\//i.test(dd)){ img = imgURL(dd); dd = ""; }   // picture link typed one column early
     var fm = /^final(?:\s*(?:round|jeopardy|question|clue))?\s*(?:[:\-–—]\s*(.*))?$/i.exec(cat);
     if(fm){
       if(!q){ warnings.push("Line " + (i+1) + ": the final round needs a clue."); return; }
-      fin = { cat: (fm[1]||"").trim() || (pts && !isNum(pts) ? pts : "Final Round"), q: q, a: a };
+      fin = { cat: (fm[1]||"").trim() || (pts && !isNum(pts) ? pts : "Final Round"), q: q, a: a, img: img };
       if(!a) warnings.push("Line " + (i+1) + ": the final clue has no answer.");
       return;
     }
@@ -135,7 +142,8 @@ function parseSet(text){
     if(!byName[key]){ byName[key] = { name: cat, clues: [] }; cats.push(byName[key]); }
     var C = byName[key];
     if(!a) warnings.push("Line " + (i+1) + ": no answer (“" + q.slice(0,40) + "”).");
-    C.clues.push({ v: pts ? num(pts) : 0, q: q, a: a, dd: isDD(dd) });
+    if((c[5]||"") && !img) warnings.push("Line " + (i+1) + ": the picture link isn't a web address (it should start with https://).");
+    C.clues.push({ v: pts ? num(pts) : 0, q: q, a: a, dd: isDD(dd), img: img });
   });
   cats.forEach(function(C){
     C.clues.forEach(function(x, r){ if(!x.v) x.v = (r+1) * 100; });
@@ -143,11 +151,22 @@ function parseSet(text){
   });
   if(cats.length > MAX_CATS) warnings.push("Only the first " + MAX_CATS + " categories fit on the board.");
   if(cats.some(function(C){ return C.clues.length > MAX_ROWS; })) warnings.push("Only the first " + MAX_ROWS + " clues of a category fit on the board.");
-  return { name: name, cats: cats.slice(0, MAX_CATS).map(function(C){ return { name: C.name, clues: C.clues.slice(0, MAX_ROWS) }; }), fin: fin, warnings: warnings };
+  if(theme && THEMES.indexOf(theme)<0){ warnings.push("Unknown theme \u201c" + theme + "\u201d (try: " + THEMES.join(", ") + ")."); theme = ""; }
+  return { name: name, theme: theme, cats: cats.slice(0, MAX_CATS).map(function(C){ return { name: C.name, clues: C.clues.slice(0, MAX_ROWS) }; }), fin: fin, warnings: warnings };
 }
+var THEMES = ["classic", "winter"];
+// picture links: Google Drive share links become a direct image address; anything else must be a web address
+function imgURL(u){
+  u = String(u||"").trim(); if(!/^https?:\/\//i.test(u)) return "";
+  var m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/.exec(u) || /docs\.google\.com\/uc\?(?:export=\w+&)?id=([\w-]{20,})/.exec(u);
+  return m ? "https://drive.google.com/thumbnail?id=" + m[1] + "&sz=w1600" : u;
+}
+function imgTag(src, cls){ return src ? '<img class="' + (cls||"cimg") + '" src="' + esc(src) + '" alt="" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : ''; }
+function preloadImages(urls){ urls.forEach(function(u){ if(u){ var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = u; } }); }
 function setSummary(p){
   var n = p.cats.reduce(function(s, C){ return s + C.clues.length; }, 0);
-  return plural(p.cats.length, "category").replace("categorys","categories") + " · " + plural(n, "clue") + (p.fin ? " · final round ✓" : " · no final round");
+  var pics = p.cats.reduce(function(s, C){ return s + C.clues.filter(function(x){ return x.img; }).length; }, 0) + (p.fin && p.fin.img ? 1 : 0);
+  return plural(p.cats.length, "category").replace("categorys","categories") + " · " + plural(n, "clue") + (pics ? " · " + plural(pics, "picture") : "") + (p.fin ? " · final round ✓" : " · no final round") + (p.theme && p.theme!=="classic" ? " · " + p.theme + " theme" : "");
 }
 
 /* ---------- Google Sheet sets (same approach as Grudgeball) ---------- */
@@ -178,11 +197,11 @@ function fetchTab(id, name){
 }
 function sheetRowsToText(rows){
   var cell = function(v){ return (v||"").replace(/[\t\r\n]+/g, " ").trim(); };
-  return rows.filter(function(r){ return cell(r[0]); }).map(function(r){ return [0,1,2,3,4].map(function(k){ return cell(r[k]); }).join("\t"); }).join("\n");
+  return rows.filter(function(r){ return cell(r[0]); }).map(function(r){ return [0,1,2,3,4,5].map(function(k){ return cell(r[k]); }).join("\t"); }).join("\n");
 }
 
 /* ---------- sounds: recorded files where we have them, a small synth for the rest ---------- */
-var SOUND_FILES = { correct:"correct", wrong:"incorrect", win:"victory", pick:"select", final:"final-round" };
+var SOUND_FILES = { correct:"correct", wrong:"incorrect", win:"victory", pick:"select", final:"final-round", dd:"dd", timeup:"timeup" };
 var SND = {}, actx = null;
 function soundOn(){ return store.get("rt_sound", true); }
 function getAC(){ if(!actx){ try{ actx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} } if(actx && actx.state==="suspended"){ try{ actx.resume(); }catch(e){} } return actx; }

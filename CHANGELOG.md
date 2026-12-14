@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1.0 — December 14, 2026
+- The preview at /beta/ is now the main version; /beta/ is gone.
+- Teams can no longer rename themselves from their devices; only the teacher can rename a team (tap its score card).
+- **Open buzzers** has more choices: When I tap, Right away, After 2/4/6/8 seconds, or By clue length.
+- The team whose turn it is to pick has a glowing yellow score card on the board.
+- **Up to 10 teams** (was 8), with two new team colors. Keys 1–9 and 0 buzz in for a team without a device.
+- With many teams or long names, team names wrap onto two lines instead of shrinking, and every score stays on one line across the scoreboard.
+- **Who picks next:** new setup option. "Take turns" (the new default) moves the ★ to the next team after every clue; "Last correct answer" is the TV-show rule.
+- Shorter option labels on the setup screen so nothing gets cut off.
+- Every browser now connects to the Raven Trivia Questions Google Sheet by default (no setup per browser).
+- **Fair buzzing:** the board measures each device's network delay and orders buzzes by when they were pressed, not when they arrived (it waits 0.15 s to collect near-ties).
+- **Offline dots:** devices check in every 1.5 s. A team whose iPad drops shows "● offline" on its score card right away, and iPads reconnect on their own if the board goes quiet.
+- **Finish-by time:** set an end time on setup (or from the menu). The top bar counts down, and 5 minutes before the end (2 without a final round) the board tells you it's time for the final round and gives you a button for it.
+- **Clue zoom:** the clue grows out of the tile you picked.
+- **Buzz flash:** the whole board flashes the buzzing team's color and name.
+- **Score animations:** scores count up or down, "+400" floats off the card, and cards glow or shake.
+- **Winner podium** with confetti.
+- **Winter theme:** falling snow and an icy board, on the iPads too. Turn it on with a `Theme: Winter` row in the set, or with Look on the setup screen.
+- **Picture clues:** a picture link in the 6th column (F in the Google Sheet) shows the picture beside the clue on the board and on the iPads. Google Drive share links work.
+- **New sounds:** an original 32-second think track loops during the final round; a new Daily Double sting and time's-up horn; each team has its own buzzer pitch; the last 5 seconds of the buzz and answer timers tick.
+- **Fonts are built in,** so the board looks the same even if Google Fonts is blocked.
+
 ## 1.0.9 — December 14, 2026
 - Teams can no longer rename themselves from their devices; only the teacher can rename a team (tap its score card).
 

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.1.0 — December 2026
+- **Who picks next:** new setup option. "Take turns" (the new default) moves the ★ to the next team after every clue; "Last correct answer" is the TV-show rule.
+- Shorter option labels on the setup screen so nothing gets cut off.
 - Every browser now connects to the Raven Trivia Questions Google Sheet by default (no setup per browser).
 - **Fair buzzing:** the board measures each device's network delay and orders buzzes by when they were pressed, not when they arrived (it waits 0.15 s to collect near-ties).
 - **Offline dots:** devices check in every 1.5 s. A team whose iPad drops shows "● offline" on its score card right away, and iPads reconnect on their own if the board goes quiet.

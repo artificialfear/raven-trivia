@@ -2,7 +2,7 @@
    BOARD — the game itself, shown on the ViewBoard. It is the host:
    it owns the game state, judges buzz order, and sends each device its own view.
 ============================================================ */
-var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, selfName:true, look:"auto", finishBy:"" };
+var CFG_DEFAULT = { set:"", nTeams:4, teams:[], dd:1, penalty:true, autoOpen:false, buzzSecs:10, answerSecs:10, finalOn:true, finalSecs:60, selfName:true, pickRule:"turns", look:"auto", finishBy:"" };
 var CFG = Object.assign({}, CFG_DEFAULT, store.get("rt_cfg", {}));
 function saveCfg(){ store.set("rt_cfg", CFG); }
 var BUILTIN = window.BUILTIN_SETS || {};
@@ -73,9 +73,9 @@ function newGame(){
   var forced = cats.some(function(C){ return C.clues.some(function(x){ return x.dd; }); });
   if(!forced && CFG.dd>0) placeDailyDoubles(cats, CFG.dd);
   S = { v:1, set:CFG.set, cats:cats, final: CFG.finalOn ? p.fin : null, teams:teams,
-        control: Math.floor(Math.random()*teams.length), phase:"lobby", cur:null, locked:[], buzzes:[], wrongs:[],
+        control: CFG.pickRule==="turns" ? 0 : Math.floor(Math.random()*teams.length), phase:"lobby", cur:null, locked:[], buzzes:[], wrongs:[],
         answering:null, result:null, ddTeam:null, wager:null, timer:null, timedOut:false, fin:null,
-        opts:{ penalty:CFG.penalty, autoOpen:CFG.autoOpen, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs, selfName:CFG.selfName },
+        opts:{ pickRule:CFG.pickRule, penalty:CFG.penalty, autoOpen:CFG.autoOpen, buzzSecs:CFG.buzzSecs, answerSecs:CFG.answerSecs, finalSecs:CFG.finalSecs, selfName:CFG.selfName },
         started: Date.now(), theme: CFG.look==="auto" ? (p.theme || "classic") : CFG.look, endAt: CFG.finishByDay===new Date().toDateString() ? finishTime(CFG.finishBy) : null, endWarned:false };
   UNDO = []; PREV_SCORES = null;
   preloadImages(cats.reduce(function(a, C){ return a.concat(C.clues.map(function(x){ return x.img; })); }, []).concat(S.final ? [S.final.img] : []));
@@ -138,7 +138,7 @@ function act(a, x){
       if(P==="answering"){ snap(); t = S.answering; d = cl.v; }
       else if(P==="dd-clue"){ snap(); t = S.ddTeam; d = S.wager || 0; }
       else return;
-      S.teams[t].score += d; S.control = t; S.result = { t:t, ok:true, d:d };
+      S.teams[t].score += d; if(S.opts.pickRule!=="turns") S.control = t; S.result = { t:t, ok:true, d:d };
       S.phase = "reveal"; S.timer = null; S.answering = null; sfx("correct");
       break;
     case "wrong":
@@ -159,6 +159,7 @@ function act(a, x){
     case "back":
       if(P!=="reveal") return;
       S.cur = null; S.timer = null;
+      if(S.opts.pickRule==="turns") S.control = (S.control + 1) % S.teams.length;   // teams take turns picking
       if(remainingClues()===0){ if(S.final) startFinal(); else { S.phase = "end"; sfx("win"); } }
       else S.phase = "board";
       break;

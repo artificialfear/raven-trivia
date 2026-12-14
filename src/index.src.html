@@ -24,8 +24,10 @@ button{font-family:inherit}
 .dim{color:var(--dim)} .small{font-size:13px}
 .sp{flex:1}
 .row{display:flex;gap:10px;align-items:center;margin:10px 0} .row.wrap{flex-wrap:wrap}
-input[type=text],input[type=number],select,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
+input[type=text],input[type=number],input[type=time],select,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)}
+input[type=time]{min-width:140px;color-scheme:dark}
+[data-theme="light"] input[type=time]{color-scheme:light}
 select{max-width:100%}
 
 /* ---------- buttons ---------- */

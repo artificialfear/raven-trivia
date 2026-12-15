@@ -93,7 +93,7 @@ function endWarnMs(){ return (S.final ? 5 : 2) * 60000; }   // the final round n
 function timeToWrapUp(){ var l = endLeft(); return l!=null && l <= endWarnMs(); }
 function startFinal(){
   S.phase = "final-intro"; S.cur = null; S.timer = null;
-  S.fin = { wagers:{}, answers:{}, shown:{}, judged:{}, order:[], showAns:false };
+  S.fin = { wagers:{}, answers:{}, drafts:{}, shown:{}, judged:{}, order:[], showAns:false };
   S.teams.forEach(function(t, i){ if(finMax(i)===0) S.fin.wagers[i] = 0; });   // nothing to wager: locked at 0, still answers
   sfx("final");
 }
@@ -101,6 +101,16 @@ function nextToJudge(){
   if(!S.fin) return null;
   for(var k=0; k<S.fin.order.length; k++){ var t = S.fin.order[k]; if(S.fin.judged[t]==null) return t; }
   return null;
+}
+
+// undo goes back to a saved copy of the whole game: carry over what changed since then that has nothing to do with the undone action
+function keepUnrelated(now, old){
+  old.teams.forEach(function(t, i){ if(now.teams[i]) t.name = now.teams[i].name; });
+  old.endAt = now.endAt; old.endWarned = now.endWarned;
+  if(now.fin && old.fin) ["wagers","answers","drafts"].forEach(function(k){
+    var from = now.fin[k] || {}, to = old.fin[k] = old.fin[k] || {};
+    Object.keys(from).forEach(function(i){ to[i] = k==="wagers" ? clamp(from[i], 0, Math.max(old.teams[i].score, 0)) : from[i]; });
+  });
 }
 
 /* ---------- every action (board taps, keys, host remote, team devices) goes through here ---------- */
@@ -181,7 +191,9 @@ function act(a, x){
     case "rename": { var nm = cleanName(x && x[1]); if(!nm || !S.teams[x[0]]) return; S.teams[x[0]].name = nm; break; }
     case "undo": {
       if(!UNDO.length){ toast("Nothing to undo"); return; }
+      var now = S;
       S = JSON.parse(UNDO.pop());
+      keepUnrelated(now, S);
       if(S.phase==="open") setTimer("open", S.opts.buzzSecs);
       else if(S.timer && S.timer.end < Date.now() + 3000) setTimer(S.timer.kind, S.timer.kind==="final" ? 15 : 5);
       toast("↶ Undone");
@@ -193,6 +205,8 @@ function act(a, x){
     case "finalAnswer": if(P!=="final-clue" || !x || !S.teams[x[0]]) return; S.fin.answers[x[0]] = String(x[1]||"").slice(0, 140); break;
     case "finalLock":
       if(P!=="final-clue") return;
+      // a team that typed an answer but never tapped Submit: what's on its screen counts
+      S.teams.forEach(function(_, i){ var dr = S.fin.drafts && S.fin.drafts[i]; if(!S.fin.answers[i] && dr) S.fin.answers[i] = dr; });
       S.phase = "final-judge"; S.timer = null;
       S.fin.order = S.teams.map(function(_, i){ return i; }).sort(function(a, b){ return S.teams[a].score - S.teams[b].score; });
       sfx("timeup");
@@ -412,6 +426,9 @@ function handleMsg(c, d){
       if(S.phase==="dd-wager" && S.ddTeam===p.team) act("ddWager", d.amt);
       else if(S.phase==="final-intro") act("finalWager", [p.team, d.amt]);
       break;
+    case "draft":   // typed so far; kept quietly (no redraw) and only used if time runs out before Submit
+      if(S && p.team!=null && S.teams[p.team] && S.phase==="final-clue"){ S.fin.drafts = S.fin.drafts || {}; S.fin.drafts[p.team] = String(d.text||"").trim().slice(0, 140); store.set("rt_game", S); }
+      break;
     case "final": if(S && p.team!=null && S.phase==="final-clue") act("finalAnswer", [p.team, d.text]); break;
   }
 }
@@ -456,7 +473,7 @@ function renderGame(){
   if(ZOOM_FROM && (P==="reading" || P==="dd-wager")) zoomFromTile($(".main .cluebox"), ZOOM_FROM);
   ZOOM_FROM = null;
   animateScores(S.teams);
-  if(entered && P==="end") saveResult();
+  if(P==="end") saveResult(entered);
   if(entered && P==="end") confetti(S.teams.map(function(t){ return t.color; }).concat(["#f5c518", "#ffffff", "#ffe27a"]));
   if(P==="final-clue") playLoop("think", 0.6); else stopLoop();
 }
@@ -652,6 +669,7 @@ function boardTick(){
   }
   if(!S.timer) return;
   var left = timerLeft(), sec = Math.ceil(left/1000);
+  if(left<=0 && BUZZWIN && S.timer.kind==="open") return;   // a buzz is being sorted out right now (0.15 s): it beat the clock
   if(left>0){
     if((S.timer.kind==="open" || S.timer.kind==="answer") && sec<=5 && sec!==lastTickSec && soundOn()){ lastTickSec = sec; SYNTH.tick(); }
     return;

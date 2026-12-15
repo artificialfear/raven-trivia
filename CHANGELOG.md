@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2 — December 15, 2026
+- **iPads stay in the game if the internet connection service drops out.** Before, a hiccup of a few seconds in that outside service kicked every team off at once. Now connected iPads keep playing and only new joins wait for it.
+- **Final answers aren't lost when time runs out.** If a team typed an answer but didn't tap Submit, what's on its screen counts.
+- A buzz in the last split second before time runs out now counts.
+- Undo no longer erases other things that happened since (team renames, final wagers and answers, the finish-by time).
+- Results history keeps one record per game. Using Undo on the results screen, or fixing a score there, updates it.
+- Long team names wrap on the winner's podium instead of being cut off, and the final clue is much bigger on the judging screen.
+
 ## 1.2.1 — December 14, 2026
 - If a team iPad or the host remote can't reach the board after 8 seconds, it shows what to check (same Wi-Fi as the board, not cellular data; the game is open; the code matches).
 

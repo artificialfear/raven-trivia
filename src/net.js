@@ -37,11 +37,15 @@ function NetHost(getCode, h){
       c.on("error", function(){});
     });
     p.on("disconnected", function(){
-      if(p!==peer) return; status("wait");
-      setTimeout(function(){ try{ if(p===peer && !p.destroyed && p.disconnected) p.reconnect(); }catch(e){} }, 2000);
+      if(p!==peer) return; status("wait"); redial(p);
     });
     p.on("error", function(e){
       if(p!==peer) return;
+      // The connection service is only needed to ADD devices. If it drops while devices are connected, leave them alone
+      // (they talk straight to the board) and just keep dialing the service in the background.
+      if(conns.some(function(c){ return c.open; }) && ["unavailable-id","network","server-error","socket-error","socket-closed"].indexOf(e.type)>=0){
+        status("wait"); redial(p); return;
+      }
       if(e.type==="unavailable-id"){
         // usually this board's own previous session, still registered for a few seconds after a reload
         idRetries++;
@@ -55,6 +59,17 @@ function NetHost(getCode, h){
       }
       // problems with one device (it left, etc.) don't stop the board
     });
+  }
+  var redialT = null;
+  function redial(p){
+    if(redialT) return;
+    redialT = setTimeout(function(){
+      redialT = null;
+      if(p!==peer || stopped || p.open) return;
+      if(p.destroyed){ restart(200); return; }
+      try{ if(p.disconnected) p.reconnect(); }catch(e){}
+      redial(p);   // keeps trying until the service answers
+    }, 3000);
   }
   function restart(ms){
     if(restartT) clearTimeout(restartT);
@@ -84,9 +99,11 @@ function NetClient(code, h){
     status("wait", tries ? "Reconnecting…" : "Connecting…");
     if(!peer || peer.destroyed){
       try{ peer = new Peer(peerOpts()); }catch(e){ status("err", "Couldn't start: " + e.message); schedule(4000); return; }
-      peer.on("open", function(){ openConn(); });
-      peer.on("disconnected", function(){ try{ if(peer && !peer.destroyed) peer.reconnect(); }catch(e){} });
+      peer.on("open", function(){ if(!conn || !conn.open) openConn(); });   // also fires when only the service came back
+      var pr = peer;
+      peer.on("disconnected", function(){ setTimeout(function(){ try{ if(pr===peer && !pr.destroyed && pr.disconnected) pr.reconnect(); }catch(e){} }, 3000); });
       peer.on("error", function(e){
+        if(conn && conn.open && e.type!=="browser-incompatible") return;   // still talking to the board: the service isn't needed
         if(e.type==="peer-unavailable"){ status("err", "Can't find game " + code + ". Check the code, and make sure the game is open on the board."); tries++; schedule(3000); return; }
         if(["network","server-error","socket-error","socket-closed"].indexOf(e.type)>=0){
           status("err", "Can't reach the connection service — the network may be blocking it. Retrying…");
@@ -95,7 +112,10 @@ function NetClient(code, h){
       });
       return;
     }
-    if(peer.open) openConn(); else schedule(1500);
+    if(peer.open){ openConn(); return; }
+    // lost the board AND the service: start over with a fresh connection
+    if(peer.disconnected){ try{ peer.destroy(); }catch(e){} peer = null; schedule(1000); return; }
+    schedule(1500);
   }
   function openConn(){
     if(!alive) return;

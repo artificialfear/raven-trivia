@@ -48,7 +48,12 @@ Point a new session at this file to pick up where the last one left off. README.
 - Fonts load from Google Fonts with system fallbacks (same as Grudgeball). Category headers are sized by fitInBox() in core.js (binary search against the header box's real height and width, then one shared size for the whole row); the board re-renders once document.fonts.ready resolves so Oswald's metrics are used. Scoreboard team names use fitTeamNames() in board.js (one shared size, single line, max ~3.6% of screen height). Don.t size headers with fitText(): Oswald's tall glyphs make scrollHeight exceed clientHeight and it shrinks to the minimum.
 - To screenshot with the real fonts in a sandbox that can't reach Google Fonts, npm pack @fontsource/oswald and @fontsource/atkinson-hyperlegible and fulfill the font requests from those files with Playwright's page.route.
 
+- Connection service vs. devices (1.2.2): PeerJS's cloud is only needed to add devices. `NetHost` must never tear down while `conns` are open; it calls `redial()` (p.reconnect every 3 s). `NetClient` ignores service errors while its data connection is open. Proven by tests/stress.py, which kills the local service for 9 s mid-game.
+- Final drafts (1.2.2): team devices send `{type:"draft"}` while typing. `S.fin.drafts` is saved but never synced or counted as answered; `finalLock` uses it only when there's no submitted answer.
+- Undo restores a whole saved copy of S, so `keepUnrelated()` carries over names, endAt and final wagers/answers/drafts.
+
 ## Tests
+- `python3 tests/stress.py [seed]` — 10 team devices + host play all 30 clues and the final with random buzzes, undos, penalties, drops, a board refresh and a service outage; scores are checked against a separate tally.
 - `python3 tests/e2e.py` — a board, three team devices (touch), a host remote and a bad-key remote play a full game over a local PeerJS server: joining, renaming, early-buzz lockout, buzz order, wrong/correct, undo, Daily Double wager cap, final wagers/answers/judging, results, board refresh with devices reconnecting. Screenshots land in tests/shots/ (git-ignored).
 - Needs `peer` and `express` from npm; set PEER_NODE_MODULES to their node_modules folder (default ../peerserver/node_modules).
 

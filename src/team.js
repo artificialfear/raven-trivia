@@ -162,6 +162,9 @@ function teamApp(code){
     }
     var fa = $("#fAns");
     if(fa){
+      // send what's typed so far (quietly), so time running out doesn't lose an answer nobody submitted
+      var draftT = null;
+      fa.addEventListener("input", function(){ if(draftT) return; draftT = setTimeout(function(){ draftT = null; net.send({ type:"draft", text:fa.value }); }, 400); });
       $("#fGo").onclick = function(){ var v = fa.value.trim(); if(!v){ toast("Type an answer first", "bad"); return; } send({ type:"final", text:v }); sentFinal = v; fa.blur(); toast("Answer sent!", "good", 1200); };
     }
     var b = $("#buzzer");

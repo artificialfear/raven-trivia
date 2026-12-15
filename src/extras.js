@@ -46,15 +46,22 @@ function flashPenalty(t, amt){
 
 /* ---------- results history (kept on this board's browser) ---------- */
 function historyList(){ return store.get("rt_history", []); }
-function saveResult(){
-  if(!S || S.resultSaved || robotOn()) return;
+// One record per game: undoing and finishing again, or fixing a score on the results screen, updates it instead of adding another.
+function saveResult(entered){
+  if(!S || robotOn()) return;
+  var sig = S.teams.map(function(t){ return t.name + "=" + t.score; }).join("|");
+  if(S.resultSaved===sig) return;
+  var h = historyList(), gid = S.started, at = -1;
+  h.forEach(function(r, k){ if(r.gid===gid) at = k; });
+  if(at<0 && !entered) return;   // deleted from the history on purpose: don't bring it back
   var order = S.teams.map(function(_, i){ return i; }).sort(function(a, b){ return S.teams[b].score - S.teams[a].score; });
   var top = S.teams[order[0]].score;
-  var rec = { id: Date.now(), at: new Date().toISOString(), set: S.set,
+  var rec = { gid: gid, id: Date.now(), at: new Date().toISOString(), set: S.set,
     teams: order.map(function(i){ return { name:S.teams[i].name, score:S.teams[i].score, color:S.teams[i].color }; }),
     winners: order.filter(function(i){ return S.teams[i].score===top; }).map(function(i){ return S.teams[i].name; }) };
-  var h = historyList(); h.unshift(rec); if(h.length > 300) h.length = 300;
-  store.set("rt_history", h); S.resultSaved = true; store.set("rt_game", S);
+  if(at>=0) h[at] = rec; else h.unshift(rec);
+  if(h.length > 300) h.length = 300;
+  store.set("rt_history", h); S.resultSaved = sig; store.set("rt_game", S);
 }
 function fmtWhen(iso){
   var d = new Date(iso);

@@ -21,12 +21,13 @@ def relay():
     p = subprocess.Popen(["node", os.path.join(ROOT, "tests", "peer-test-server.js")], env=dict(os.environ, NODE_PATH=NM), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     up(9000); return p
 N = 10
+with socket.socket() as _s: _s.bind(("127.0.0.1", 0)); WEB = _s.getsockname()[1]   # a free port, so another app's test server can't answer instead
 SET = "\n".join("%s | %d | %s clue number %d, with enough words in it to wrap on an iPad? | Answer %d%d" % (c, v, c, v, i, v)
     for i, c in enumerate(["Winter Wonderland", "Holiday Movies", "Video Games", "Emoji Movies", "Pop Culture", "Animal Kingdom"]) for v in (100, 200, 300, 400, 500)) + "\nFinal: Winter Games | | The final clue? | The United States"
 NAMES = ["Snow Leopards", "Ice Breakers", "Frostbite", "Polar Express", "The Grinches", "Team Blizzard", "Sleigh Queens", "Yeti Squad", "Jingle Bell Rock", "Abominable Snowmen"]
 peer = relay()
-web = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "--bind", "127.0.0.1"], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); up(8765)
-Q = "peerhost=127.0.0.1&peerport=9000"; BASE = "http://127.0.0.1:8765/index.html"
+web = subprocess.Popen([sys.executable, "-m", "http.server", str(WEB), "--bind", "127.0.0.1"], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); up(WEB)
+Q = "peerhost=127.0.0.1&peerport=9000"; BASE = "http://127.0.0.1:%d/index.html" % WEB
 try:
     with sync_playwright() as pw:
         br = pw.chromium.launch(channel="chromium")
@@ -36,7 +37,7 @@ try:
             p = c.new_page(); p.on("pageerror", lambda e: errors.append(str(e))); return p
         B = ctx(1920, 1080)
         B.goto(BASE + "?" + Q)
-        B.evaluate("([s,n])=>{localStorage.setItem('rt_sets',JSON.stringify({Stress:s}));localStorage.setItem('rt_cfg',JSON.stringify({set:'Stress',nTeams:10,teams:n,dd:2}))}", [SET, NAMES])
+        B.evaluate("([s,n])=>{localStorage.setItem('rt_sets',JSON.stringify({Stress:s}));localStorage.setItem('rt_cfg',JSON.stringify({set:'Stress',nTeams:10,teams:n,dd:2,buzzSecs:120,answerSecs:120}))}", [SET, NAMES])
         B.reload(); B.wait_for_selector("#startBtn"); B.click("#startBtn"); B.wait_for_function("NETSTAT.s==='ready'", timeout=15000)
         code, key = B.evaluate("[ROOM.code,ROOM.key]")
         def join(i):
@@ -105,8 +106,12 @@ try:
         B.evaluate("act('back')") if B.evaluate("S.phase") != "final-intro" else None
         if B.evaluate("S.phase") != "final-intro": B.evaluate("act('skipToFinal')")
         B.wait_for_function("S.phase==='final-intro'"); B.evaluate("act('penalty',[0]);act('rename',[4,'Renamed'])")
+        T[1].wait_for_selector("#wIn"); T[1].fill("#wIn", "120"); B.evaluate("act('adj',[1,-200])"); T[1].wait_for_function("document.querySelector('#wIn').max==='400'")
+        check(T[1].input_value("#wIn") == "120", "a score change while a team types its wager keeps the number (%s)" % T[1].input_value("#wIn")); B.evaluate("act('undo')")
         for i in range(N): T[i].wait_for_selector("#wIn"); T[i].fill("#wIn", "100"); T[i].click("#wGo")
-        B.wait_for_function("S.teams.every(function(_,i){return S.fin.wagers[i]===100})"); B.evaluate("act('undo')")
+        try: B.wait_for_function("S.teams.every(function(_,i){return S.fin.wagers[i]===100})", timeout=4000)
+        except Exception: print("  WAGERS", B.evaluate("JSON.stringify([S.fin.wagers,S.teams.map(function(t){return t.score})])")); raise
+        B.evaluate("act('undo')")
         check(B.evaluate("S.teams.every(function(_,i){return S.fin&&S.fin.wagers[i]===100})"), "undoing a penalty keeps wagers sent after it")
         check(B.evaluate("S.teams[4].name") == "Renamed", "undo keeps a team's new name"); check(B.evaluate("S.teams[0].score") == 300, "undo gives the penalty back")
         B.evaluate("S.teams.forEach(function(_,i){S.fin.wagers[i]=100});save()"); B.screenshot(path=SHOTS + "/s2-final10.png")

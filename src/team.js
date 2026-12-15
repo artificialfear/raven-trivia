@@ -16,7 +16,7 @@ function teamApp(code){
   document.body.className = "teammode";
   var ST = null, STATUS = { s:"wait", msg:"Connecting…" };
   var myTeam = store.get("rt_team_" + code, null);
-  var earlyUntil = 0, pending = false, lastBodyKey = "", timerRecv = 0, sentFinal = "", lastPhase = "", lastHeard = Date.now(), curTheme = null, lastPen = null;
+  var earlyUntil = 0, pending = false, lastBodyKey = "", timerRecv = 0, sentFinal = "", chosen = null, lastPhase = "", lastHeard = Date.now(), curTheme = null, lastPen = null;
   var net = NetClient(code, {
     onStatus: function(s, msg){ STATUS = { s:s, msg:msg }; renderConn(); },
     onOpen: function(){ net.send({ type:"hello", role:"team", dev:deviceId(), team:myTeam }); },
@@ -40,6 +40,7 @@ function teamApp(code){
 
   function onPhase(prev){
     var P = ST.phase, me = ST.you;
+    chosen = null;
     if(P==="answering" && ST.answering===me) buzzSound(me);
     if(P==="dd-wager" && ST.dd && ST.dd.team===me) SYNTH.dd();
     if(P==="final-intro") SYNTH.final();
@@ -152,9 +153,11 @@ function teamApp(code){
     $$("[data-claim]").forEach(function(el){ el.onclick = function(){ claim(+el.getAttribute("data-claim")); }; });
     var wi = $("#wIn"), wr = $("#wRange");
     if(wi && wr){
-      wi.oninput = function(){ wr.value = wi.value; };
-      wr.oninput = function(){ wi.value = wr.value; };
-      $$("[data-q]").forEach(function(el){ el.onclick = function(){ wi.value = wr.value = el.getAttribute("data-q"); }; });
+      // a score change (a penalty, a fix) redraws this form with a new maximum: keep the number the team already chose
+      if(chosen!=null) wi.value = wr.value = chosen==="" ? "" : clamp(chosen, 0, +wi.getAttribute("max"));
+      wi.oninput = function(){ wr.value = wi.value; chosen = wi.value; };
+      wr.oninput = function(){ wi.value = wr.value; chosen = wr.value; };
+      $$("[data-q]").forEach(function(el){ el.onclick = function(){ wi.value = wr.value = chosen = el.getAttribute("data-q"); }; });
       $("#wGo").onclick = function(){
         var max = +wi.getAttribute("max"), v = clamp(wi.value, 0, max); wi.value = wr.value = v;
         send({ type:"wager", amt:v }); toast("Wager locked: " + fmtPts(v), "good", 1500);

@@ -3,6 +3,7 @@
 ## 1.2.2 — December 15, 2026
 - **iPads stay in the game if the internet connection service drops out.** Before, a hiccup of a few seconds in that outside service kicked every team off at once. Now connected iPads keep playing and only new joins wait for it.
 - **Final answers aren't lost when time runs out.** If a team typed an answer but didn't tap Submit, what's on its screen counts.
+- **A penalty or score fix no longer changes a wager a team is typing.** The box used to reset to half the team's points, so the team could lock in a number it didn't choose.
 - A buzz in the last split second before time runs out now counts.
 - Undo no longer erases other things that happened since (team renames, final wagers and answers, the finish-by time).
 - Results history keeps one record per game. Using Undo on the results screen, or fixing a score there, updates it.

@@ -131,15 +131,25 @@ function teamApp(code){
       var d2 = ST.dd;
       return { key:null, html:(ST.clue ? clueCard(ST.clue) : '') + (d2.team===you ? '<div class="tres good">Your wager: ' + fmtPts(d2.wager) + '<br>Answer out loud!</div>' : '<div class="tmsg">' + esc(ST.teams[d2.team].name) + ' bet ' + fmtPts(d2.wager) + '</div>') };
     }
+    if(P==="final-intro" && ST.cap===false){   // another iPad on this team is the captain
+      var fx = ST.fin;
+      return { key:null, html:'<div class="tmsg big">FINAL ROUND</div><div class="tmsg">Category: <b>' + esc(fx.cat) + '</b></div>' +
+        '<div class="tres">📝 Your team\u2019s first iPad locks in the wager.<br>Help them decide how much to bet!</div>' };
+    }
+    if(P==="final-clue" && ST.cap===false){
+      var fy = ST.fin;
+      return { key:null, html:'<div class="tclue"><div class="tch"><span>FINAL · ' + esc(fy.cat) + '</span><b>Bet: ' + fmtPts(fy.wager||0) + '</b></div><div class="tcq">' + esc(fy.q) + '</div></div>' + timerBar() +
+        '<div class="tres">📝 Your team\u2019s first iPad types the answer.<br>Help them figure it out!</div>' + (fy.answer ? '<div class="tmsg">Answer sent: <b>' + esc(fy.answer) + '</b></div>' : '') };
+    }
     if(P==="final-intro"){
       var f = ST.fin;
       if(f.max<=0) return { key:null, html:'<div class="tmsg big">FINAL ROUND</div><div class="tmsg">Category: <b>' + esc(f.cat) + '</b></div><div class="tmsg">Your score is 0 or less, so your wager is 0 — but answer anyway for bragging rights!</div>' };
-      return { key:"fw|" + you + "|" + f.max, html:'<div class="tmsg big">FINAL ROUND</div><div class="tmsg">Category: <b>' + esc(f.cat) + '</b><br>Bet up to your score (' + fmtPts(f.max) + ').</div>' +
+      return { key:"fw|" + you + "|" + f.max + "|cap", html:'<div class="tmsg big">FINAL ROUND</div><div class="tmsg">Category: <b>' + esc(f.cat) + '</b><br>Bet up to your score (' + fmtPts(f.max) + ').</div>' +
         wagerPad(f.max, Math.min(f.max, Math.round(f.max/2))) + '<button class="btn huge good" id="wGo">Lock in wager</button><div class="bsub" id="wStat"></div>' };
     }
     if(P==="final-clue"){
       var f2 = ST.fin;
-      return { key:"fc|" + you, html:'<div class="tclue"><div class="tch"><span>FINAL · ' + esc(f2.cat) + '</span><b>Bet: ' + fmtPts(f2.wager||0) + '</b></div><div class="tcq">' + esc(f2.q) + '</div></div>' + timerBar() +
+      return { key:"fc|" + you + "|cap", html:'<div class="tclue"><div class="tch"><span>FINAL · ' + esc(f2.cat) + '</span><b>Bet: ' + fmtPts(f2.wager||0) + '</b></div><div class="tcq">' + esc(f2.q) + '</div></div>' + timerBar() +
         '<textarea id="fAns" maxlength="140" placeholder="Type your answer…">' + esc(f2.answer||"") + '</textarea><button class="btn huge good" id="fGo">Submit answer</button><div class="bsub" id="fStat"></div>' };
     }
     if(P==="final-judge"){

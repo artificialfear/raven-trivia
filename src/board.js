@@ -355,6 +355,35 @@ function resolveBuzz(){
 // buzzing in FOR a team (a board tap, a key, the host remote) is only for a team with no iPad connected:
 // a stray touch on the board (the score cards sit right at its bottom edge) can't buzz a team that has its own iPad
 function canBuzzFor(i){ return devCount(i)===0; }
+// FINAL-ROUND CAPTAIN: when a team has more than one iPad, only the first iPad that joined the team can lock in the final
+// wager and type the final answer. If that iPad isn't connected, the next one that joined takes over.
+// join order per team, kept outside the game state so "Play this set again" keeps the same captains (saved per room code)
+var JOINS = (function(){ var j = store.get("rt_joins", null); return j && j.joins ? j : { code:"", joins:{} }; })();
+function joinsList(team){
+  if(JOINS.code!==ROOM.code){ JOINS = { code:ROOM.code, joins:{} }; }
+  return JOINS.joins[team] = JOINS.joins[team] || [];
+}
+function noteJoin(dev, team){
+  if(!dev) return;
+  if(JOINS.code!==ROOM.code){ JOINS = { code:ROOM.code, joins:{} }; }
+  Object.keys(JOINS.joins).forEach(function(k){ if(+k!==team) JOINS.joins[k] = JOINS.joins[k].filter(function(d){ return d!==dev; }); });
+  if(team!=null){ var list = joinsList(team); if(list.indexOf(dev)<0) list.push(dev); }
+  store.set("rt_joins", JOINS);
+}
+// a brand-new game from the setup screen starts a fresh join order (iPads still connected keep their order of connecting)
+function resetJoins(){
+  JOINS = { code:ROOM.code, joins:{} };
+  PEERS.forEach(function(p){ if(p.role==="team" && p.team!=null && p.dev) noteJoin(p.dev, p.team); });
+  store.set("rt_joins", JOINS);
+}
+function captainOf(team){
+  var list = joinsList(team);
+  for(var k=0; k<list.length; k++){
+    if(PEERS.some(function(p){ return p.role==="team" && p.team===team && p.dev===list[k] && live(p); })) return list[k];
+  }
+  return null;   // nobody on the list is connected: any iPad on the team can answer
+}
+function isCaptain(p){ var c = captainOf(p.team); return c===null || c===p.dev; }
 function openBuzzLog(){
   var rows = BUZZLOG.length ? BUZZLOG.map(function(b){
     var d = new Date(b.at), tm = d.toLocaleTimeString([], { hour:"numeric", minute:"2-digit", second:"2-digit" });
@@ -378,7 +407,7 @@ function finInfo(team, full){
   if(full){ o.correct = S.final.a; o.q = S.final.q; o.all = { wagers:f.wagers, answers:f.answers, shown:f.shown, judged:f.judged, order:f.order, showAns:f.showAns }; }
   return o;
 }
-function teamView(team){
+function teamView(team, p){
   if(!S) return { type:"state", role:"team", phase:"none" };
   if(team!=null && !S.teams[team]) team = null;
   var P = S.phase, cl = curClue();
@@ -387,7 +416,7 @@ function teamView(team){
     clue: shown ? { cat:curCat(), v:cl.v, q:cl.q, a: P==="reveal" ? cl.a : null, dd:!!cl.dd, img:cl.img||"" } : null, theme:S.theme,
     locked:S.locked, answering:S.answering, buzzes: P==="answering" ? S.buzzes : [], result: P==="reveal" ? S.result : null, wrongs: P==="reveal" ? S.wrongs : [],
     dd: (P==="dd-wager" || P==="dd-clue") ? { team:S.ddTeam, max:ddMax(S.ddTeam), wager:S.wager, cat:curCat(), v: cl ? cl.v : 0 } : null,
-    fin: finInfo(team, false), timer: timerInfo(), pen: S.penalty && Date.now() - S.penalty.at < 10000 ? S.penalty : null };
+    fin: finInfo(team, false), cap: !p || team==null || isCaptain(p), timer: timerInfo(), pen: S.penalty && Date.now() - S.penalty.at < 10000 ? S.penalty : null };
 }
 function hostView(){
   if(!S) return { type:"state", role:"host", phase:"none", room:ROOM.code };
@@ -400,7 +429,7 @@ function hostView(){
 }
 var syncQ = false;
 function sync(){ if(syncQ) return; syncQ = true; setTimeout(function(){ syncQ = false; PEERS.forEach(sendTo); }, 0); }
-function sendTo(p){ if(NET && p.role) NET.send(p.c, p.role==="host" ? hostView() : teamView(p.team)); }
+function sendTo(p){ if(NET && p.role) NET.send(p.c, p.role==="host" ? hostView() : teamView(p.team, p)); }
 function peerOf(c){ for(var i=0;i<PEERS.length;i++) if(PEERS[i].c===c) return PEERS[i]; return null; }
 
 function startNet(){
@@ -434,7 +463,7 @@ function handleMsg(c, d){
     } else {
       var again = p.role==="team";   // a repeated hello (the device didn't hear back yet): no second join sound
       p.role = "team"; p.dev = String(d.dev||"").slice(0, 20);
-      if(d.team!=null && +d.team>=0 && +d.team<MAX_TEAMS){ p.team = +d.team; TEAM_SEEN[p.team] = true; }
+      if(d.team!=null && +d.team>=0 && +d.team<MAX_TEAMS){ p.team = +d.team; TEAM_SEEN[p.team] = true; noteJoin(p.dev, p.team); }
       if(!again) SYNTH.join();
     }
     sendTo(p); if(SCREEN==="game") renderGame();
@@ -444,8 +473,8 @@ function handleMsg(c, d){
   if(p.role!=="team") return;
   switch(d.type){
     case "claim":
-      if(d.team===null){ p.team = null; }
-      else if(S && +d.team>=0 && +d.team<S.teams.length){ p.team = +d.team; TEAM_SEEN[p.team] = true; }
+      if(d.team===null){ p.team = null; noteJoin(p.dev, null); }
+      else if(S && +d.team>=0 && +d.team<S.teams.length){ p.team = +d.team; TEAM_SEEN[p.team] = true; noteJoin(p.dev, p.team); }
       sync(); if(SCREEN==="game") renderGame();
       break;
     case "buzz": if(S && p.team!=null) collectBuzz(p.team, arrived - oneWay(p), "ipad", String(d.how || "").slice(0, 120)); break;
@@ -453,12 +482,12 @@ function handleMsg(c, d){
     case "wager":
       if(!S || p.team==null) return;
       if(S.phase==="dd-wager" && S.ddTeam===p.team) act("ddWager", d.amt);
-      else if(S.phase==="final-intro") act("finalWager", [p.team, d.amt]);
+      else if(S.phase==="final-intro" && isCaptain(p)) act("finalWager", [p.team, d.amt]);
       break;
     case "draft":   // typed so far; kept quietly (no redraw) and only used if time runs out before Submit
-      if(S && p.team!=null && S.teams[p.team] && S.phase==="final-clue"){ S.fin.drafts = S.fin.drafts || {}; S.fin.drafts[p.team] = String(d.text||"").trim().slice(0, 140); store.set("rt_game", S); }
+      if(S && p.team!=null && S.teams[p.team] && S.phase==="final-clue" && isCaptain(p)){ S.fin.drafts = S.fin.drafts || {}; S.fin.drafts[p.team] = String(d.text||"").trim().slice(0, 140); store.set("rt_game", S); }
       break;
-    case "final": if(S && p.team!=null && S.phase==="final-clue") act("finalAnswer", [p.team, d.text]); break;
+    case "final": if(S && p.team!=null && S.phase==="final-clue" && isCaptain(p)) act("finalAnswer", [p.team, d.text]); break;
   }
 }
 function joinURL(){ return appBase() + "?join=" + ROOM.code + peerExtraParams(); }

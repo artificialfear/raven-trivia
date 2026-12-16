@@ -214,7 +214,7 @@ function renderSetup(){
   on("howLink", "click", function(e){ e.preventDefault(); openHowTo(); });
   on("startBtn", "click", function(){
     getAC();   // unlock sound with this tap
-    function go(){ if(newGame()){ store.set("rt_game", S); startNet(); renderGame(); sync(); } }
+    function go(){ if(newGame()){ resetJoins(); store.set("rt_game", S); startNet(); renderGame(); sync(); } }
     if(S && S.phase!=="end" && S.phase!=="lobby") confirmBox("Start a new game?", "The game in progress (" + S.set + ") will be replaced.", "New game", go); else go();
   });
 }

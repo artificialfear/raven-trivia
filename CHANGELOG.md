@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.5 — December 16, 2026
+- **One iPad per team answers the final round.** When a team has more than one iPad, only the first iPad that joined the team can lock in the final wager and type the final answer. The team's other iPads show the clue and "Your team's first iPad types the answer — help them figure it out!", plus the answer once it's sent. If the first iPad disconnects, the next one that joined takes over.
+- The join order resets when you start a new game from the setup screen. "Play this set again" keeps it.
+
 ## 1.2.4 — December 16, 2026
 - **On an iPad, only a finger on the screen buzzes in.** Keyboard keys (including the space bar) and trackpad or mouse clicks are now ignored on any touch-screen device, so an iPad in a keyboard case can't buzz by itself when the keyboard is folded back or held. A computer without a touch screen can still click or press the space bar.
 - A touch has to land inside the round buzzer, not in the empty square corners around it.

@@ -68,7 +68,9 @@ function hostApp(code, key){
       return '<div class="hteam" style="--tc:' + t.color + '"><div class="hn"><span class="dot"></span>' + (ST.control===i ? "★ " : "") + esc(t.name) + ' <small>' + (t.dev ? "📱" + t.dev : t.off ? '<b class="offdev">● offline</b>' : "no device") + ' ' + st + '</small></div>' +
         '<div class="hs' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</div><div class="hb">' +
         (P==="open" && !t.dev && (ST.locked||[]).indexOf(i)<0 ? '<button class="btn sm good" data-hb="' + i + '">Buzz</button>' : '') +   // only for a team with no iPad
-        '<button class="btn sm" data-adj="' + i + ',' + v + '">+' + fmtPts(v) + '</button><button class="btn sm" data-adj="' + i + ',' + (-v) + '">−' + fmtPts(v) + '</button>' +
+        // +100 / −100 are always here for anything that pops up; while a clue worth something else is up, ± its value too
+        '<button class="btn sm good" data-adj="' + i + ',100">+100</button><button class="btn sm bad" data-adj="' + i + ',-100">−100</button>' +
+        (v!==100 ? '<button class="btn sm" data-adj="' + i + ',' + v + '">+' + fmtPts(v) + '</button><button class="btn sm" data-adj="' + i + ',' + (-v) + '">−' + fmtPts(v) + '</button>' : '') +
         '<button class="btn sm" data-ctl="' + i + '" title="Give control">★</button>' +
         (P!=="end" ? '<button class="btn sm bad" data-pen="' + i + '" title="Audience-help penalty">⚠ \u2212' + fmtPts(ST.penaltyAmt || 200) + '</button>' : '') + '</div></div>';
     }).join("") +

@@ -187,7 +187,8 @@ function act(a, x){
       S.wager = clamp(x, 0, ddMax(S.ddTeam)); S.phase = "dd-clue"; S.timer = null; sfx("pick");
       break;
     case "control": if(S.teams[+x]) S.control = +x; break;
-    case "adj": if(!x || !S.teams[x[0]]) return; snap(); S.teams[x[0]].score += +x[1] || 0; break;
+    case "adj": if(!x || !S.teams[x[0]]) return; snap(); S.teams[x[0]].score += +x[1] || 0;
+      toast(esc(S.teams[x[0]].name) + " " + (+x[1] >= 0 ? "+" : "−") + fmtPts(Math.abs(+x[1] || 0)), +x[1] >= 0 ? "good" : "bad"); break;
     case "rename": { var nm = cleanName(x && x[1]); if(!nm || !S.teams[x[0]]) return; S.teams[x[0]].name = nm; break; }
     case "undo": {
       if(!UNDO.length){ toast("Nothing to undo"); return; }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.6 — December 16, 2026
+- **+100 / −100 on the host remote, always.** Every team row has green +100 and red −100 buttons for penalties, bonuses and anything else that comes up. While a clue worth a different amount is up, ± that clue's value is also there. The board briefly shows a note when you change a score (for example "Bravo −100"). Undo still takes it back.
+
 ## 1.2.5 — December 16, 2026
 - **One iPad per team answers the final round.** When a team has more than one iPad, only the first iPad that joined the team can lock in the final wager and type the final answer. The team's other iPads show the clue and "Your team's first iPad types the answer — help them figure it out!", plus the answer once it's sent. If the first iPad disconnects, the next one that joined takes over.
 - The join order resets when you start a new game from the setup screen. "Play this set again" keeps it.

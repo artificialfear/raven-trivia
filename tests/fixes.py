@@ -71,10 +71,23 @@ try:
         A.evaluate("document.querySelector('#thead').dispatchEvent(new Event('touchstart',{bubbles:true})); document.querySelector('#buzzer').dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}))")
         A.wait_for_timeout(500)
         check(B.evaluate("S.phase") == "open", "a pretend mouse click right after a touch doesn't buzz")
-        # a real tap does
-        A.evaluate("document.querySelector('#buzzer').dispatchEvent(new Event('touchstart',{cancelable:true,bubbles:true}))")
+        # on a touch screen, keyboard keys and trackpad clicks never buzz (keyboard cases were buzzing by themselves)
+        A.wait_for_timeout(1100)
+        A.keyboard.press("Space"); A.wait_for_timeout(400)
+        check(B.evaluate("S.phase") == "open", "the space bar on an iPad doesn't buzz")
+        A.wait_for_timeout(2100)
+        A.evaluate("document.querySelector('#buzzer').dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}))"); A.wait_for_timeout(400)
+        check(B.evaluate("S.phase") == "open", "a trackpad/mouse click on an iPad doesn't buzz")
+        check(B.evaluate("BUZZLOG.some(function(b){return b.what==='ignored by the iPad' && /keyboard key/.test(b.dev)})"), "the Buzz log shows the iPad ignored a keyboard key")
+        # a touch on the square corner outside the round button doesn't buzz
+        r = A.evaluate("(function(){var r=document.querySelector('#buzzer').getBoundingClientRect();return [r.left,r.top,r.width]})()")
+        A.touchscreen.tap(r[0] + 4, r[1] + 4); A.wait_for_timeout(400)
+        check(B.evaluate("S.phase") == "open", "a touch in the corner outside the round button doesn't buzz")
+        # a real finger tap does
+        A.tap("#buzzer")
         B.wait_for_function("S.phase==='answering'", timeout=5000)
         check(B.evaluate("S.answering") == 0 and B.evaluate("S.buzzes[0].src") == "ipad", "a real tap on the iPad buzzes in")
+        check(B.evaluate("BUZZLOG[0].dev.indexOf('touch')===0"), "the Buzz log records the finger touch: " + B.evaluate("BUZZLOG[0].dev"))
         B.evaluate("act('wrong')"); B.wait_for_function("S.phase==='open'")
         B.click(".team[data-team='2']")   # Charlie has no iPad: a tap buzzes it
         B.wait_for_function("S.phase==='answering'", timeout=5000)

@@ -331,10 +331,11 @@ function heartbeat(){
 var BUZZWIN = null, BUZZ_WINDOW_MS = 150;
 // src says where a buzz came from: "ipad", "board" (a tap on a score card), "key", "host" (the host remote) or "robot"
 var BUZZ_SRC = { ipad:"their iPad", board:"a tap on the board", key:"a key on the board's keyboard", host:"the host remote", robot:"a practice robot" };
-var BUZZLOG = [];   // the last 80 buzzes this session, for the ☰ menu's Buzz log (not saved)
+var BUZZLOG = store.get("rt_buzzlog", []) || [];   // the last 150 buzzes on this board (kept through a reload), for the ☰ menu's Buzz log
 function logBuzz(t, src, what, dev){
   BUZZLOG.unshift({ at:Date.now(), t:t, src:src, what:what, dev:dev||"", phase:S ? S.phase : "" });
-  if(BUZZLOG.length > 80) BUZZLOG.length = 80;
+  if(BUZZLOG.length > 150) BUZZLOG.length = 150;
+  store.set("rt_buzzlog", BUZZLOG);
 }
 function collectBuzz(t, ts, src, dev){
   src = src || "board";
@@ -360,7 +361,8 @@ function openBuzzLog(){
     var t = S && S.teams[b.t];
     return '<tr><td>' + tm + '</td><td style="color:' + (t ? t.color : "#fff") + '"><b>' + esc(t ? t.name : "Team " + (b.t+1)) + '</b></td><td>' + esc(BUZZ_SRC[b.src] || b.src) + (b.dev ? ' <small class="dim">(' + esc(b.dev) + ')</small>' : '') + '</td><td>' + esc(b.what) + '</td></tr>';
   }).join("") : '<tr><td colspan="4" class="dim">No buzzes yet.</td></tr>';
-  modal('<h2>📋 Buzz log</h2><p class="dim">Every buzz this session, newest first, and where it came from.</p><div class="blog"><table class="ftab"><tr><th>Time</th><th>Team</th><th>From</th><th>Result</th></tr>' + rows + '</table></div><div class="row"><button class="btn ghost" data-m="close">Close</button></div>');
+  var m = modal('<h2>📋 Buzz log</h2><p class="dim">Every buzz on this board, newest first: where it came from, and what the iPad felt (a finger touch, or a key or trackpad click it ignored).</p><div class="blog"><table class="ftab"><tr><th>Time</th><th>Team</th><th>From</th><th>Result</th></tr>' + rows + '</table></div><div class="row"><button class="btn ghost" id="blogClear">Clear log</button><button class="btn ghost" data-m="close">Close</button></div>');
+  $("#blogClear", m).onclick = function(){ BUZZLOG = []; store.set("rt_buzzlog", BUZZLOG); openBuzzLog(); };
 }
 function hostOnline(){ return PEERS.some(function(p){ return p.role==="host"; }); }
 function timerInfo(){ return S && S.timer ? { left: timerLeft(), total: S.timer.total, kind: S.timer.kind } : null; }
@@ -446,7 +448,8 @@ function handleMsg(c, d){
       else if(S && +d.team>=0 && +d.team<S.teams.length){ p.team = +d.team; TEAM_SEEN[p.team] = true; }
       sync(); if(SCREEN==="game") renderGame();
       break;
-    case "buzz": if(S && p.team!=null) collectBuzz(p.team, arrived - oneWay(p), "ipad", d.how || ""); break;
+    case "buzz": if(S && p.team!=null) collectBuzz(p.team, arrived - oneWay(p), "ipad", String(d.how || "").slice(0, 120)); break;
+    case "ignored": if(S && p.team!=null && S.teams[p.team]) logBuzz(p.team, "ipad", "ignored by the iPad", String(d.how || "").slice(0, 80)); break;
     case "wager":
       if(!S || p.team==null) return;
       if(S.phase==="dd-wager" && S.ddTeam===p.team) act("ddWager", d.amt);

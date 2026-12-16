@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.4 — December 16, 2026
+- **On an iPad, only a finger on the screen buzzes in.** Keyboard keys (including the space bar) and trackpad or mouse clicks are now ignored on any touch-screen device, so an iPad in a keyboard case can't buzz by itself when the keyboard is folded back or held. A computer without a touch screen can still click or press the space bar.
+- A touch has to land inside the round buzzer, not in the empty square corners around it.
+- The Buzz log now also lists presses an iPad ignored (for example "keyboard key (space bar)") and, for every buzz, how the finger touched the screen. It's kept through a page reload, and there's a Clear log button.
+
 ## 1.2.3 — December 16, 2026
 - **iPads stop connecting and disconnecting.** An iPad that took more than about 6 seconds to connect was dropped right after it got through, so it tried again, and again. Now the wait starts when the connection opens, each new try gets a little longer, and the iPad says hello again if the board missed its first message.
 - **No more buzzing in by accident from the board.** Tapping a team's score card on the board, a number key, or Buzz on the host remote now buzzes in only a team with no iPad connected. For a team with an iPad, a tap on its card opens its menu. (The score cards sit right at the board's bottom edge, where a stray touch could buzz a team.)

@@ -13,6 +13,7 @@ function joinForm(){
 }
 
 var LAST_TOUCH = 0;
+var HAS_TOUCH = (navigator.maxTouchPoints || 0) > 0 || ("ontouchstart" in window);
 document.addEventListener("touchstart", function(){ LAST_TOUCH = Date.now(); }, { capture:true, passive:true });
 document.addEventListener("touchend", function(){ LAST_TOUCH = Date.now(); }, { capture:true, passive:true });
 function teamApp(code){
@@ -183,12 +184,35 @@ function teamApp(code){
     }
     var b = $("#buzzer");
     if(b){
-      // A touch buzzes the moment the finger lands. A tablet also sends a pretend mouse click right after every tap, and
-      // the buzzer may have just appeared under that spot (the screen changes when the buzzers open): ignore mouse
-      // presses that come within a second of any touch, so a tap from before the buzzers opened can't count.
-      b.addEventListener("touchstart", function(e){ e.preventDefault(); LAST_TOUCH = Date.now(); buzz("touch"); }, { passive:false });
-      b.addEventListener("mousedown", function(e){ e.preventDefault(); if(Date.now() - LAST_TOUCH < 1000) return; buzz("mouse"); });
+      // ONLY A FINGER ON THE SCREEN BUZZES on a touch-screen device. Keyboard keys and trackpad/mouse clicks are ignored
+      // there: iPads in keyboard cases (folded back, or held with fingers on the keys) were buzzing in by themselves.
+      // A computer with no touch screen can still click or press the space bar.
+      // The touch must also land inside the round button (not the square corners around it).
+      b.addEventListener("touchstart", function(e){
+        e.preventDefault(); LAST_TOUCH = Date.now();
+        var tc = e.changedTouches && e.changedTouches[0], r = b.getBoundingClientRect(), info = "touch";
+        if(tc){
+          var cx = r.left + r.width/2, cy = r.top + r.height/2, dist = Math.sqrt(Math.pow(tc.clientX - cx, 2) + Math.pow(tc.clientY - cy, 2));
+          info = "touch, " + Math.round(100 * dist / (r.width/2)) + "% out from center" + (e.touches && e.touches.length > 1 ? ", " + e.touches.length + " fingers down" : "") +
+            (tc.radiusX ? ", size " + Math.round(tc.radiusX) : "") + (tc.force ? ", force " + tc.force.toFixed(2) : "");
+          if(dist > r.width/2 * 1.04){ ignored("touch outside the button"); return; }
+        }
+        buzz(info);
+      }, { passive:false });
+      b.addEventListener("mousedown", function(e){
+        e.preventDefault();
+        if(Date.now() - LAST_TOUCH < 1000) return;   // the pretend click a tablet sends after every tap
+        if(HAS_TOUCH){ ignored("trackpad or mouse click"); return; }
+        buzz("mouse click");
+      });
     }
+  }
+  // tell the board about an ignored press (at most every 2 s) so the Buzz log shows it
+  var lastIgnored = 0;
+  function ignored(what){
+    if(!ST || ST.you==null || (ST.phase!=="open" && ST.phase!=="reading")) return;
+    if(Date.now() - lastIgnored < 2000) return; lastIgnored = Date.now();
+    net.send({ type:"ignored", how:what });
   }
   function buzz(how){
     if(!ST || ST.you==null) return;
@@ -209,7 +233,10 @@ function teamApp(code){
     }
   }
   document.addEventListener("keydown", function(e){
-    if(e.key===" " && !e.repeat && !/^(input|textarea)$/i.test(e.target.tagName)){ e.preventDefault(); buzz("space bar"); }
+    if(/^(input|textarea)$/i.test(e.target.tagName)) return;
+    if(e.key===" ") e.preventDefault();
+    if(HAS_TOUCH){ if(!e.repeat) ignored("keyboard key (" + (e.key===" " ? "space bar" : e.key) + ")"); return; }   // touch screens: tap only
+    if(e.key===" " && !e.repeat) buzz("space bar");
   });
   function liveBits(){
     var sl = $("#standLive"); if(sl) sl.innerHTML = standings();

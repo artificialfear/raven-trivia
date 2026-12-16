@@ -63,6 +63,11 @@ Point a new session at this file to pick up where the last one left off. README.
 - Results screen: endHTML(anim) adds .anim only on entering "end"; heartbeat no longer re-renders during "end"; .ph-end hides .scores; pods/rows have data-team for the team menu.
 - Tests: tests/fixes.py (new), e2e.py, stress.py all 0 failures.
 
+## 1.2.4 notes (Dec 16, 2026, after the 2nd test)
+- Phantom buzzes continued on the same 2–3 iPads in the 1.2.3 test, with nobody touching the board and the game run from the host remote. Likely cause: keyboard cases (folded-back keys, trackpad). Fix: HAS_TOUCH devices only buzz from touchstart; keydown and mousedown are ignored and reported to the board as {type:"ignored"} (throttled to one every 2 s). Touches outside the round buzzer are ignored. Buzz entries carry the touch details (distance from center, finger count, radius, force).
+- BUZZLOG is now saved in localStorage rt_buzzlog (last 150 entries) and has a Clear button.
+- If the log shows "touch" buzzes from a team nobody touched, it's the iPad's screen (cracked digitizer, bubbled or dirty screen protector, or charging with a bad cable). Swap that iPad.
+
 ## Open items / to confirm with Mat
 - Confirm PeerJS connects on the school Wi-Fi with student iPads (Grudgeball's remote uses the same service; if it works there, this will too). If the network blocks it, the board shows "Can't reach the connection service".
 - Host remote on a phone using cellular data can't reach a board on school Wi-Fi (stuck at "Connecting to the board…"). Cause: WebRTC between the two networks needs a TURN relay, and PeerJS's free TURN servers use port 3478, which is likely blocked. Mat decided on Dec 14, 2026: **no relay for now**. For Reward Day he'll put the phone on school Wi-Fi or use a school iPad as the host remote. If revisited: add TURN over TLS 443 to the Peer `config.iceServers`, either Cloudflare Realtime TURN (his existing Cloudflare account; mint short-lived credentials from a small Worker like tars-uplink so the API token stays secret) or Metered Open Relay (free 20 GB/mo; API key would be visible in the public code). Keep STUN first so team iPads still connect directly.

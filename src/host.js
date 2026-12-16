@@ -4,20 +4,27 @@
 ============================================================ */
 function hostApp(code, key){
   document.body.className = "hostmode";
-  var ST = null, STATUS = { s:"wait", msg:"Connecting…" }, timerRecv = 0, denied = "", lastHeard = Date.now();
+  var ST = null, STATUS = { s:"wait", msg:"Connecting…" }, timerRecv = 0, denied = "", lastHeard = Date.now(), gotState = false;
   var net = NetClient(code, {
     onStatus: function(s, msg){ STATUS = { s:s, msg:msg }; renderConn(); },
-    onOpen: function(){ net.send({ type:"hello", role:"host", key:key, dev:deviceId() }); },
+    onOpen: function(){ lastHeard = Date.now(); gotState = false; hello(); },
     onData: function(d){
       lastHeard = Date.now();
+      if(d && d.type==="state") gotState = true;
       if(d && d.type==="ping"){ net.send({ type:"pong", n:d.n }); return; }
       if(d && d.type==="denied"){ denied = d.msg; net.close(); render(); return; }
       if(!d || d.type!=="state") return;
       ST = d; timerRecv = Date.now(); render();
     }
   });
+  function hello(){ net.send({ type:"hello", role:"host", key:key, dev:deviceId() }); }
   keepAwake();
-  setInterval(function(){ if(!denied && net.isOpen() && Date.now() - lastHeard > 6000){ lastHeard = Date.now(); net.reconnect(); } }, 1000);
+  // same rules as the team iPads: the clock starts when a connection opens; say hello again until the board answers
+  setInterval(function(){
+    if(denied || !net.isOpen()) return;
+    if(!gotState && Date.now() - lastHeard > 1900) hello();
+    if(Date.now() - lastHeard > 8000){ lastHeard = Date.now(); net.reconnect(); }
+  }, 1000);
   $("#app").innerHTML = '<div class="happ"><div class="hhead"><div class="brand">RAVEN <b>TRIVIA</b> <small>HOST</small></div><div class="sp"></div><div id="hconn"></div></div><div id="hbody"></div></div>';
   function act(a, x){ if(!net.send({ type:"act", a:a, x:x==null ? null : x })) toast("Not connected — hang on…", "bad", 1500); }
   function renderConn(){
@@ -60,7 +67,7 @@ function hostApp(code, key){
       else if((ST.locked||[]).indexOf(i)>=0 && ["open","answering"].indexOf(P)>=0) st = "🔒";
       return '<div class="hteam" style="--tc:' + t.color + '"><div class="hn"><span class="dot"></span>' + (ST.control===i ? "★ " : "") + esc(t.name) + ' <small>' + (t.dev ? "📱" + t.dev : t.off ? '<b class="offdev">● offline</b>' : "no device") + ' ' + st + '</small></div>' +
         '<div class="hs' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</div><div class="hb">' +
-        (P==="open" && (ST.locked||[]).indexOf(i)<0 ? '<button class="btn sm good" data-hb="' + i + '">Buzz</button>' : '') +
+        (P==="open" && !t.dev && (ST.locked||[]).indexOf(i)<0 ? '<button class="btn sm good" data-hb="' + i + '">Buzz</button>' : '') +   // only for a team with no iPad
         '<button class="btn sm" data-adj="' + i + ',' + v + '">+' + fmtPts(v) + '</button><button class="btn sm" data-adj="' + i + ',' + (-v) + '">−' + fmtPts(v) + '</button>' +
         '<button class="btn sm" data-ctl="' + i + '" title="Give control">★</button>' +
         (P!=="end" ? '<button class="btn sm bad" data-pen="' + i + '" title="Audience-help penalty">⚠ \u2212' + fmtPts(ST.penaltyAmt || 200) + '</button>' : '') + '</div></div>';

@@ -12,16 +12,20 @@ function joinForm(){
   $("#jgo").onclick = go; inp.addEventListener("keydown", function(e){ if(e.key==="Enter") go(); });
 }
 
+var LAST_TOUCH = 0;
+document.addEventListener("touchstart", function(){ LAST_TOUCH = Date.now(); }, { capture:true, passive:true });
+document.addEventListener("touchend", function(){ LAST_TOUCH = Date.now(); }, { capture:true, passive:true });
 function teamApp(code){
   document.body.className = "teammode";
   var ST = null, STATUS = { s:"wait", msg:"Connecting…" };
   var myTeam = store.get("rt_team_" + code, null);
-  var earlyUntil = 0, pending = false, lastBodyKey = "", timerRecv = 0, sentFinal = "", chosen = null, lastPhase = "", lastHeard = Date.now(), curTheme = null, lastPen = null;
+  var earlyUntil = 0, pending = false, lastBodyKey = "", timerRecv = 0, sentFinal = "", chosen = null, lastPhase = "", lastHeard = Date.now(), curTheme = null, lastPen = null, gotState = false;
   var net = NetClient(code, {
     onStatus: function(s, msg){ STATUS = { s:s, msg:msg }; renderConn(); },
-    onOpen: function(){ net.send({ type:"hello", role:"team", dev:deviceId(), team:myTeam }); },
+    onOpen: function(){ lastHeard = Date.now(); gotState = false; hello(); },
     onData: function(d){
       lastHeard = Date.now();
+      if(d && d.type==="state") gotState = true;
       if(d && d.type==="ping"){ net.send({ type:"pong", n:d.n }); return; }
       if(!d || d.type!=="state") return;
       var prev = ST; ST = d; timerRecv = Date.now();
@@ -33,9 +37,16 @@ function teamApp(code){
       render();
     }
   });
+  function hello(){ net.send({ type:"hello", role:"team", dev:deviceId(), team:myTeam }); }
   keepAwake();
-  // the board pings every 1.5 s; if it goes quiet while we think we're connected, dial again
-  setInterval(function(){ if(net.isOpen() && Date.now() - lastHeard > 6000){ lastHeard = Date.now(); net.reconnect(); } }, 1000);
+  // The board pings every 1.5 s. If it goes quiet while we think we're connected, dial again. The clock starts when a
+  // connection OPENS (not when we started dialing), so a slow connection isn't dropped the moment it finally gets through.
+  // Until the board answers, say hello again every 2 s in case the first one was missed.
+  setInterval(function(){
+    if(!net.isOpen()) return;
+    if(!gotState && Date.now() - lastHeard > 1900) hello();
+    if(Date.now() - lastHeard > 8000){ lastHeard = Date.now(); net.reconnect(); }
+  }, 1000);
   $("#app").innerHTML = '<div class="tapp"><div class="thead" id="thead"></div><div class="tbody" id="tbody"></div><div class="tfoot" id="tfoot"></div></div>';
 
   function onPhase(prev){
@@ -172,12 +183,14 @@ function teamApp(code){
     }
     var b = $("#buzzer");
     if(b){
-      var fire = function(e){ if(e){ e.preventDefault(); } buzz(); };
-      b.addEventListener("touchstart", fire, { passive:false });
-      b.addEventListener("mousedown", fire);
+      // A touch buzzes the moment the finger lands. A tablet also sends a pretend mouse click right after every tap, and
+      // the buzzer may have just appeared under that spot (the screen changes when the buzzers open): ignore mouse
+      // presses that come within a second of any touch, so a tap from before the buzzers opened can't count.
+      b.addEventListener("touchstart", function(e){ e.preventDefault(); LAST_TOUCH = Date.now(); buzz("touch"); }, { passive:false });
+      b.addEventListener("mousedown", function(e){ e.preventDefault(); if(Date.now() - LAST_TOUCH < 1000) return; buzz("mouse"); });
     }
   }
-  function buzz(){
+  function buzz(how){
     if(!ST || ST.you==null) return;
     var now = Date.now();
     if(now < earlyUntil) return;
@@ -190,13 +203,13 @@ function teamApp(code){
       return;
     }
     if(ST.phase==="open" && ST.locked.indexOf(ST.you)<0 && !pending){
-      pending = true; net.send({ type:"buzz" });
+      pending = true; net.send({ type:"buzz", how:how||"" });
       var b2 = $("#buzzer"); if(b2){ b2.className = "buzzer sent"; b2.querySelector("span").textContent = "…"; }
       setTimeout(function(){ if(pending && ST.phase==="open"){ pending = false; render(true); } }, 2500);
     }
   }
   document.addEventListener("keydown", function(e){
-    if(e.key===" " && !/^(input|textarea)$/i.test(e.target.tagName)){ e.preventDefault(); buzz(); }
+    if(e.key===" " && !e.repeat && !/^(input|textarea)$/i.test(e.target.tagName)){ e.preventDefault(); buzz("space bar"); }
   });
   function liveBits(){
     var sl = $("#standLive"); if(sl) sl.innerHTML = standings();

@@ -122,9 +122,11 @@ function NetClient(code, h){
     if(conn){ try{ conn.close(); }catch(e){} conn = null; }
     var c = conn = peer.connect(PEER_PREFIX + code, {reliable:true});
     var opened = false;
-    var guard = setTimeout(function(){ if(!opened && c===conn){ tries++; schedule(500); } }, 8000);
-    c.on("open", function(){ opened = true; clearTimeout(guard); tries = 0; status("ok"); if(h.onOpen) h.onOpen(); });
-    c.on("data", function(d){ try{ h.onData(d); }catch(e){ console.error(e); } });
+    // give each attempt a little longer than the last (8 s, 12 s, 16 s, then 20 s): a device that's slow to set up its
+    // connection would otherwise be cut off just before it finishes, every single time
+    var guard = setTimeout(function(){ if(!opened && c===conn){ tries++; schedule(500); } }, Math.min(20000, 8000 + 4000 * Math.min(tries, 3)));
+    c.on("open", function(){ opened = true; clearTimeout(guard); status("ok"); if(h.onOpen) h.onOpen(); });
+    c.on("data", function(d){ tries = 0; try{ h.onData(d); }catch(e){ console.error(e); } });
     c.on("close", function(){ if(c!==conn) return; conn = null; status("wait", "Reconnecting…"); tries++; schedule(1500); });
     c.on("error", function(){});
   }

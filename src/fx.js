@@ -40,10 +40,10 @@ function animateScores(teams){
 function confetti(colors, ms){
   var cv = document.createElement("canvas"); cv.className = "confetti";
   document.body.appendChild(cv);
-  var ctx = cv.getContext("2d"), W, H, parts = [], t0 = performance.now(), dur = ms || 6000;
+  var ctx = cv.getContext("2d"), W, H, parts = [], t0 = performance.now(), dur = ms || 4500;
   function size(){ W = cv.width = window.innerWidth; H = cv.height = window.innerHeight; }
   size(); window.addEventListener("resize", size);
-  for(var i=0;i<180;i++) parts.push({ x: Math.random()*W, y: -20 - Math.random()*H*0.8, w: 6 + Math.random()*8, h: 8 + Math.random()*10,
+  for(var i=0;i<130;i++) parts.push({ x: Math.random()*W, y: -20 - Math.random()*H*0.8, w: 6 + Math.random()*8, h: 8 + Math.random()*10,
     vx: -1.5 + Math.random()*3, vy: 2 + Math.random()*3.5, r: Math.random()*6.28, vr: -0.2 + Math.random()*0.4, c: colors[i % colors.length] });
   (function frame(){
     var el = performance.now() - t0;

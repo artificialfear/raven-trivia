@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.3 — December 16, 2026
+- **iPads stop connecting and disconnecting.** An iPad that took more than about 6 seconds to connect was dropped right after it got through, so it tried again, and again. Now the wait starts when the connection opens, each new try gets a little longer, and the iPad says hello again if the board missed its first message.
+- **No more buzzing in by accident from the board.** Tapping a team's score card on the board, a number key, or Buzz on the host remote now buzzes in only a team with no iPad connected. For a team with an iPad, a tap on its card opens its menu. (The score cards sit right at the board's bottom edge, where a stray touch could buzz a team.)
+- On the iPads, the pretend mouse click a tablet sends right after a tap no longer counts as a buzz.
+- **Buzz log** in the ☰ menu: every buzz this session, which team, where it came from (their iPad, a tap on the board, a key, the host remote) and whether it counted. When a buzz doesn't come from the team's own iPad, the board says so ("buzzed in first (from a tap on the board)!").
+- **Easier-to-read winner screen.** Names and scores sit on solid plates above bigger podium blocks, everyone else is listed beside the podium, and the bottom scoreboard is hidden on this screen (tap a podium spot or a row to fix a score). The podium rises once and no longer replays every time an iPad leaves, and the confetti is shorter.
+
 ## 1.2.2 — December 15, 2026
 - **iPads stay in the game if the internet connection service drops out.** Before, a hiccup of a few seconds in that outside service kicked every team off at once. Now connected iPads keep playing and only new joins wait for it.
 - **Final answers aren't lost when time runs out.** If a team typed an answer but didn't tap Submit, what's on its screen counts.

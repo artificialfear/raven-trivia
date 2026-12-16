@@ -26,7 +26,7 @@ function robotTick(){
     if(ROBOT.plan[i] < 0 || now < ROBOT.plan[i]) return;
     ROBOT.done[i] = true;
     var round = function(n){ return Math.round(n/100)*100; };
-    if(P==="open") collectBuzz(i, performance.now());
+    if(P==="open") collectBuzz(i, performance.now(), "robot");
     else if(P==="dd-wager") act("ddWager", round(Math.random() * ddMax(i)));
     else if(P==="final-intro") act("finalWager", [i, Math.min(finMax(i), round(Math.random() * finMax(i)))]);
     else if(P==="final-clue") act("finalAnswer", [i, Math.random() < 0.6 ? (S.final.a || "?") : ["No idea!", "Pass", "Canada?", "I forgot"][Math.floor(Math.random()*4)]]);

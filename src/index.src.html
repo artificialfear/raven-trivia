@@ -260,6 +260,7 @@ footer{text-align:center;margin-top:10px}
 .mtile i{position:absolute;top:1px;right:3px;font-style:normal;font-size:10px;color:#fff;background:var(--bad);border-radius:4px;padding:0 3px}
 .mtile.used{background:#0a1640;cursor:default;min-height:38px} .mtile.none{background:transparent} .mtile:disabled{opacity:.6}
 .ftab{width:100%;border-collapse:collapse;font-size:15px}
+.blog{max-height:60vh;overflow:auto;margin:8px 0}
 .ftab th,.ftab td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .ftab td:first-child{border-left:5px solid var(--tc)}
 
@@ -286,23 +287,38 @@ footer{text-align:center;margin-top:10px}
 .endclock.red{background:var(--bad);border-color:#ff8a8f;color:#fff;animation:pulse .7s infinite}
 .hclock{font-size:18px;color:var(--dim);margin-left:8px} .hclock.warn{color:#ff9a3c}
 
-/* podium */
-.endbox{justify-content:flex-start;padding-top:18px}
-.endbox .wintitle{margin-bottom:6px}
-.podium{flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;gap:18px;width:min(980px,96%)}
-.pod{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;height:100%}
+/* podium — results screen. Names sit on solid plates (readable over snow and confetti); the bottom scoreboard is hidden here
+   so the podium gets the room; the blocks rise once when the screen first appears and never replay. */
+.ph-end .scores{display:none}
+.endbox{justify-content:flex-start;padding:1.6vh 2vw 0}
+.endbox .wintitle{margin-bottom:1vh;font-size:clamp(34px,7.5vh,84px);line-height:1.1}
+.endgrid{flex:1;min-height:0;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3vw}
+.podium{flex:1.7;min-width:0;max-width:1100px;display:flex;align-items:flex-end;justify-content:center;gap:1.6vw;align-self:stretch}
+.endgrid.solo .podium{flex:none;width:min(1100px,96%)}
+.pod{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-self:stretch;cursor:pointer}
 .pod.empty{visibility:hidden}
-.podname{font-family:var(--hl);font-size:clamp(22px,4.4vh,46px);text-align:center;line-height:1.05;max-width:100%;overflow-wrap:break-word;text-shadow:3px 3px 0 #000}
-.podscore{font-family:var(--hl);font-size:clamp(20px,3.6vh,38px);color:var(--gold);text-shadow:2px 2px 0 #000;margin-bottom:6px} .podscore.neg{color:#ff8a8a}
-.podblock{width:100%;background:linear-gradient(180deg,var(--tc),rgba(0,0,0,0.35)),var(--tc);border-radius:12px 12px 0 0;display:flex;align-items:flex-start;justify-content:center;
-  box-shadow:inset 0 0 0 3px rgba(255,255,255,0.25);animation:rise .9s cubic-bezier(.2,.8,.25,1) both}
-.podblock span{font-family:var(--hl);font-size:clamp(34px,7vh,84px);line-height:1.15;color:#fff;text-shadow:4px 4px 0 rgba(0,0,0,0.4)}
-.podblock{min-height:calc(clamp(34px,7vh,84px) * 1.3)}
-.pod.p1 .podblock{height:42%;animation-delay:.5s} .pod.p2 .podblock{height:30%;animation-delay:.25s} .pod.p3 .podblock{height:20%}
-.pod.p1 .podname{font-size:clamp(28px,5.6vh,58px)}
-@keyframes rise{from{transform:scaleY(0);transform-origin:bottom}to{transform:scaleY(1);transform-origin:bottom}}
-.endbox .rank{margin-top:10px;columns:2;column-gap:14px;width:min(900px,96%)}
-.endbox .rank li{font-size:22px;break-inside:avoid;margin:4px 0}
+.podplate{background:#0a1530;border:4px solid var(--tc);border-radius:16px;padding:1vh .8vw 1.1vh;margin-bottom:1.2vh;box-shadow:0 6px 18px rgba(0,0,0,0.5)}
+.podname{font-family:var(--hl);font-weight:700;font-size:clamp(22px,5.6vh,64px);line-height:1.08;color:#fff;text-align:center;overflow-wrap:break-word;word-break:break-word;text-shadow:none}
+.pod.p1 .podname{font-size:clamp(28px,8vh,90px)}
+.podscore{font-family:var(--hl);font-size:clamp(20px,3.8vh,44px);line-height:1.1;color:var(--gold);text-shadow:none;margin-top:.4vh} .podscore.neg{color:#ff8a8a}
+.pod.p1 .podscore{font-size:clamp(24px,5.4vh,62px)}
+.podblock{width:100%;background:linear-gradient(180deg,rgba(255,255,255,0.18),rgba(0,0,0,0.35)),var(--tc);border-radius:12px 12px 0 0;display:flex;align-items:flex-start;justify-content:center;
+  box-shadow:0 0 0 3px rgba(255,255,255,0.25);transform-origin:bottom}
+.podblock span{font-family:var(--hl);font-size:clamp(34px,7vh,84px);line-height:1.15;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,0.55),0 0 12px rgba(0,0,0,0.5)}
+.pod.p1 .podblock{height:30vh} .pod.p2 .podblock{height:21vh} .pod.p3 .podblock{height:13vh}
+.endbox.anim .podblock{animation:rise .9s cubic-bezier(.2,.8,.25,1) both} .endbox.anim .pod.p1 .podblock{animation-delay:.5s} .endbox.anim .pod.p2 .podblock{animation-delay:.25s}
+.endbox.anim .podplate{animation:platein .5s ease-out both} .endbox.anim .pod.p1 .podplate{animation-delay:1.2s} .endbox.anim .pod.p2 .podplate{animation-delay:.95s} .endbox.anim .pod.p3 .podplate{animation-delay:.7s}
+@keyframes rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes platein{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.endbox .rank{flex:1;min-width:0;max-width:560px;margin:0 0 1.2vh;width:auto;align-self:flex-end}
+.endbox .rank li{font-size:clamp(18px,3.3vh,34px);margin:0 0 .9vh;padding:.7vh 1vw;background:#0a1530;cursor:pointer}
+@media (max-width:900px),(orientation:portrait){
+  .endgrid{flex-direction:column;align-items:center;justify-content:flex-end}
+  .podium{width:100%;flex:1;min-height:0}
+  .endbox .rank{width:100%;max-width:none;columns:2;column-gap:12px;align-self:center}
+  .endbox .rank li{break-inside:avoid}
+  .pod.p1 .podblock{height:16vh} .pod.p2 .podblock{height:11vh} .pod.p3 .podblock{height:7vh}
+}
 
 /* picture clues */
 .clue-body{flex:1;min-height:0;display:flex;gap:22px;align-items:stretch}
@@ -330,7 +346,7 @@ body.theme-winter{background:radial-gradient(ellipse at 50% -20%,#1d5a8f,#061a33
 .theme-winter .team{background:#0c2d55}
 .theme-winter .ctrl{background:rgba(4,20,42,0.6)}
 .theme-winter .ddtitle,.theme-winter .fintitle,.theme-winter .wintitle{color:#e6f6ff;text-shadow:4px 4px 0 #0a2c55,0 0 30px rgba(160,220,255,0.7)}
-.theme-winter .podscore{color:#bfe8ff}
+.theme-winter .podscore{color:#bfe8ff} .theme-winter .podscore.neg{color:#ff9a9a}
 
 
 /* ---------- v1.2: penalty, practice, history, big answers ---------- */

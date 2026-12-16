@@ -142,13 +142,13 @@ function act(a, x){
     }
     case "open": if(P!=="reading") return; S.phase = "open"; setTimer("open", S.opts.buzzSecs); sfx("open"); break;
     case "buzz": {
-      var ts = (x && x.length) ? x[1] : performance.now();
+      var ts = (x && x.length) ? x[1] : performance.now(), src = (x && x.length && x[2]) || "board";
       t = (x && x.length) ? +x[0] : +x; if(!(t>=0 && t<S.teams.length)) return;
       if(P==="open" && S.locked.indexOf(t)<0){
-        S.phase = "answering"; S.answering = t; S.buzzes = [{ t:t, ms:0 }]; BUZZ_T0 = ts;
+        S.phase = "answering"; S.answering = t; S.buzzes = [{ t:t, ms:0, src:src }]; BUZZ_T0 = ts;
         setTimer("answer", S.opts.answerSecs); buzzSound(t); flashTeam(S.teams[t].color, S.teams[t].name, "buzzed in!");
       } else if(P==="answering" && S.locked.indexOf(t)<0 && !S.buzzes.some(function(b){ return b.t===t; })){
-        S.buzzes.push({ t:t, ms: Math.max(0, Math.round(ts - BUZZ_T0)) });   // shown as "then: Team B +0.21s"
+        S.buzzes.push({ t:t, ms: Math.max(0, Math.round(ts - BUZZ_T0)), src:src });   // shown as "then: Team B +0.21s"
       } else return;
       break;
     }
@@ -249,7 +249,7 @@ function controls(){
       hint = S.opts.autoOpen ? "Buzzers open by themselves in a moment." : "Read the clue, then open the buzzers.";
       b("open", "🔔 Open buzzers", "good", null, "Space"); b("reveal", "Skip → show answer", "ghost", null, "R"); break;
     case "open":
-      hint = S.locked.length ? ("Locked out: " + S.locked.map(teamName).join(", ")) : "Waiting for a buzz… (a team with no device: tap its score card)";
+      hint = S.locked.length ? ("Locked out: " + S.locked.map(teamName).join(", ")) : "Waiting for a buzz… (a team with no iPad: tap its score card)";
       b("reveal", "Nobody → show answer", "ghost", null, "R"); break;
     case "answering":
       hint = teamName(S.answering) + " is answering.";
@@ -324,22 +324,43 @@ function heartbeat(){
   });
   if(S){
     var sig = S.teams.map(function(_, i){ return devCount(i) + (devOffline(i) ? "x" : ""); }).join(",") + "|" + hostOnline();
-    if(sig!==HB_SIG){ HB_SIG = sig; sync(); if(SCREEN==="game") renderGame(); }
+    if(sig!==HB_SIG){ HB_SIG = sig; sync(); if(SCREEN==="game" && S.phase!=="end") renderGame(); }
   }
 }
 // buzzes are collected for a moment and ordered by when they were PRESSED (arrival time minus that device's delay)
 var BUZZWIN = null, BUZZ_WINDOW_MS = 150;
-function collectBuzz(t, ts){
+// src says where a buzz came from: "ipad", "board" (a tap on a score card), "key", "host" (the host remote) or "robot"
+var BUZZ_SRC = { ipad:"their iPad", board:"a tap on the board", key:"a key on the board's keyboard", host:"the host remote", robot:"a practice robot" };
+var BUZZLOG = [];   // the last 80 buzzes this session, for the ☰ menu's Buzz log (not saved)
+function logBuzz(t, src, what, dev){
+  BUZZLOG.unshift({ at:Date.now(), t:t, src:src, what:what, dev:dev||"", phase:S ? S.phase : "" });
+  if(BUZZLOG.length > 80) BUZZLOG.length = 80;
+}
+function collectBuzz(t, ts, src, dev){
+  src = src || "board";
   if(!S || !S.teams[t]) return;
-  if(S.phase==="answering"){ act("buzz", [t, ts]); return; }
-  if(S.phase!=="open" || S.locked.indexOf(t)>=0) return;
+  if(S.phase==="answering"){ logBuzz(t, src, S.answering===t ? "already in" : "behind", dev); act("buzz", [t, ts, src]); return; }
+  if(S.phase!=="open"){ logBuzz(t, src, "ignored (buzzers closed)", dev); return; }
+  if(S.locked.indexOf(t)>=0){ logBuzz(t, src, "ignored (locked out)", dev); return; }
+  logBuzz(t, src, "counted", dev);
   if(!BUZZWIN) BUZZWIN = { list:[], timer: setTimeout(resolveBuzz, BUZZ_WINDOW_MS) };
-  if(!BUZZWIN.list.some(function(b){ return b.t===t; })) BUZZWIN.list.push({ t:t, ts:ts });
+  if(!BUZZWIN.list.some(function(b){ return b.t===t; })) BUZZWIN.list.push({ t:t, ts:ts, src:src });
 }
 function resolveBuzz(){
   var w = BUZZWIN; BUZZWIN = null; if(!w || !S || S.phase!=="open") return;
   w.list.sort(function(a, b){ return a.ts - b.ts; });
-  w.list.forEach(function(b){ act("buzz", [b.t, b.ts]); });   // the first becomes the answering team, the rest are listed behind it
+  w.list.forEach(function(b){ act("buzz", [b.t, b.ts, b.src]); });   // the first becomes the answering team, the rest are listed behind it
+}
+// buzzing in FOR a team (a board tap, a key, the host remote) is only for a team with no iPad connected:
+// a stray touch on the board (the score cards sit right at its bottom edge) can't buzz a team that has its own iPad
+function canBuzzFor(i){ return devCount(i)===0; }
+function openBuzzLog(){
+  var rows = BUZZLOG.length ? BUZZLOG.map(function(b){
+    var d = new Date(b.at), tm = d.toLocaleTimeString([], { hour:"numeric", minute:"2-digit", second:"2-digit" });
+    var t = S && S.teams[b.t];
+    return '<tr><td>' + tm + '</td><td style="color:' + (t ? t.color : "#fff") + '"><b>' + esc(t ? t.name : "Team " + (b.t+1)) + '</b></td><td>' + esc(BUZZ_SRC[b.src] || b.src) + (b.dev ? ' <small class="dim">(' + esc(b.dev) + ')</small>' : '') + '</td><td>' + esc(b.what) + '</td></tr>';
+  }).join("") : '<tr><td colspan="4" class="dim">No buzzes yet.</td></tr>';
+  modal('<h2>📋 Buzz log</h2><p class="dim">Every buzz this session, newest first, and where it came from.</p><div class="blog"><table class="ftab"><tr><th>Time</th><th>Team</th><th>From</th><th>Result</th></tr>' + rows + '</table></div><div class="row"><button class="btn ghost" data-m="close">Close</button></div>');
 }
 function hostOnline(){ return PEERS.some(function(p){ return p.role==="host"; }); }
 function timerInfo(){ return S && S.timer ? { left: timerLeft(), total: S.timer.total, kind: S.timer.kind } : null; }
@@ -384,15 +405,18 @@ function startNet(){
   if(NET) return;
   NET = NetHost(function(){ return ROOM.code; }, {
     onStatus: function(s, err){ NETSTAT = { s:s, err:err }; updateNetBits(); },
-    onOpen: function(c){ PEERS.push({ c:c, role:null, dev:null, team:null, lastSeen:Date.now(), rtts:[], pings:{}, n:0 }); },
+    onOpen: function(c){ if(!peerOf(c)) newPeer(c); },
     onData: handleMsg,
     onClose: function(c){ PEERS = PEERS.filter(function(p){ return p.c!==c; }); sync(); if(SCREEN==="game") renderGame(); },
     onCodeTaken: function(){ ROOM.code = newCode(4); store.set("rt_code", ROOM.code); if(SCREEN==="game") renderGame(); }
   });
   NET.start();
 }
+function newPeer(c){ var p = { c:c, role:null, dev:null, team:null, lastSeen:Date.now(), rtts:[], pings:{}, n:0 }; PEERS.push(p); return p; }
 function handleMsg(c, d){
-  var p = peerOf(c); if(!p || !d || typeof d!=="object") return;
+  if(!d || typeof d!=="object") return;
+  // a device's first message can beat the "connection open" event here: don't drop it (that left the device waiting, then redialing)
+  var p = peerOf(c) || newPeer(c);
   var arrived = performance.now();
   p.lastSeen = Date.now();
   if(d.type==="pong"){
@@ -403,16 +427,18 @@ function handleMsg(c, d){
   if(d.type==="hello"){
     if(d.role==="host"){
       if(d.key!==ROOM.key){ NET.send(c, { type:"denied", msg:"This host link is out of date. Scan the host code on the board again." }); setTimeout(function(){ try{ c.close(); }catch(e){} }, 800); return; }
-      p.role = "host"; toast("🎛 Host remote connected", "cyan");
+      if(p.role!=="host") toast("🎛 Host remote connected", "cyan");
+      p.role = "host";
     } else {
+      var again = p.role==="team";   // a repeated hello (the device didn't hear back yet): no second join sound
       p.role = "team"; p.dev = String(d.dev||"").slice(0, 20);
       if(d.team!=null && +d.team>=0 && +d.team<MAX_TEAMS){ p.team = +d.team; TEAM_SEEN[p.team] = true; }
-      SYNTH.join();
+      if(!again) SYNTH.join();
     }
     sendTo(p); if(SCREEN==="game") renderGame();
     return;
   }
-  if(p.role==="host"){ if(d.type==="act"){ if(d.a==="buzz") collectBuzz(+d.x, arrived); else act(d.a, d.x); } else if(d.type==="hello2") sendTo(p); return; }
+  if(p.role==="host"){ if(d.type==="act"){ if(d.a==="buzz"){ if(canBuzzFor(+d.x)) collectBuzz(+d.x, arrived, "host"); } else act(d.a, d.x); } else if(d.type==="hello2") sendTo(p); return; }
   if(p.role!=="team") return;
   switch(d.type){
     case "claim":
@@ -420,7 +446,7 @@ function handleMsg(c, d){
       else if(S && +d.team>=0 && +d.team<S.teams.length){ p.team = +d.team; TEAM_SEEN[p.team] = true; }
       sync(); if(SCREEN==="game") renderGame();
       break;
-    case "buzz": if(S && p.team!=null) collectBuzz(p.team, arrived - oneWay(p)); break;
+    case "buzz": if(S && p.team!=null) collectBuzz(p.team, arrived - oneWay(p), "ipad", d.how || ""); break;
     case "wager":
       if(!S || p.team==null) return;
       if(S.phase==="dd-wager" && S.ddTeam===p.team) act("ddWager", d.amt);
@@ -454,7 +480,7 @@ function renderGame(){
   else if(["reading","open","answering","reveal","dd-clue"].indexOf(P)>=0) main = clueHTML();
   else if(P==="dd-wager") main = ddHTML();
   else if(P.indexOf("final")===0) main = finalHTML();
-  else if(P==="end") main = endHTML();
+  else if(P==="end") main = endHTML(LAST_PHASE!=="end");   // the podium rises only when the results first appear
   $("#app").innerHTML = '<div id="game" class="ph-' + P + '">' + topbarHTML() + '<div class="main">' + main + '</div>' + controlsHTML() + scoresHTML() + '</div>';
   var ct = $(".clue-text"); if(ct) fitText(ct, P==="reveal" ? 44 : 64, 18);
   var at = $(".answer-text"); if(at) fitText(at, 60, 18);
@@ -584,7 +610,8 @@ function clueHTML(){
   else if(P==="open") status = '<div class="status openst">🔔 BUZZERS OPEN!</div>' + timerHTML();
   else if(P==="answering"){
     var t = S.teams[S.answering], rest = S.buzzes.slice(1).map(function(b){ return esc(teamName(b.t)) + ' +' + (b.ms/1000).toFixed(2) + 's'; });
-    status = '<div class="status who" style="--tc:' + t.color + '">' + esc(t.name) + '<small>buzzed in first!' + (rest.length ? ' &nbsp;Then: ' + rest.join(", ") : '') + '</small></div>' + timerHTML();
+    var fromWhere = S.buzzes[0] && S.buzzes[0].src && S.buzzes[0].src!=="ipad" ? ' (from ' + esc(BUZZ_SRC[S.buzzes[0].src] || S.buzzes[0].src) + ')' : '';
+    status = '<div class="status who" style="--tc:' + t.color + '">' + esc(t.name) + '<small>buzzed in first' + fromWhere + '!' + (rest.length ? ' &nbsp;Then: ' + rest.join(", ") : '') + '</small></div>' + timerHTML();
   }
   else if(P==="dd-clue") status = '<div class="status who" style="--tc:' + S.teams[S.ddTeam].color + '">' + esc(teamName(S.ddTeam)) + '<small>answer out loud!</small></div>';
   if(P==="reveal"){
@@ -624,25 +651,26 @@ function finalHTML(){
   return '<div class="cluebox judge"><div class="clue-head"><span class="cat">FINAL · ' + esc(S.final.cat) + '</span><span class="val"></span></div><div class="jq">' + esc(S.final.q) + '</div>' +
     (f.showAns ? '<div class="answer-label">ANSWER</div><div class="jcorrect">' + esc(S.final.a) + '</div>' : '') + '<div class="jcards">' + cards + '</div></div>';
 }
-function endHTML(){
+function endHTML(anim){
   var order = S.teams.map(function(_, i){ return i; }).sort(function(a, b){ return S.teams[b].score - S.teams[a].score; });
   var top = S.teams[order[0]].score, winners = order.filter(function(i){ return S.teams[i].score===top; });
   var title = winners.length>1 ? ("It's a tie! " + winners.map(teamName).join(" & ")) : (teamName(winners[0]) + " wins!");
   // places with ties: equal scores share a place
   var places = [], place = 0, last = null;
   order.forEach(function(i, k){ if(S.teams[i].score!==last){ place = k + 1; last = S.teams[i].score; } places.push(place); });
+  // tap a podium spot or a row to fix that team's score (the scoreboard is hidden on this screen)
   function step(k, slot){
     if(k>=order.length) return '<div class="pod empty"></div>';
     var i = order[k], t = S.teams[i], pl = places[k];
-    return '<div class="pod p' + slot + '" style="--tc:' + t.color + '"><div class="podname">' + esc(t.name) + '</div><div class="podscore' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</div>' +
-      '<div class="podblock"><span>' + pl + '</span></div></div>';
+    return '<div class="pod p' + slot + '" data-team="' + i + '" style="--tc:' + t.color + '"><div class="podplate"><div class="podname">' + esc(t.name) + '</div>' +
+      '<div class="podscore' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</div></div><div class="podblock"><span>' + pl + '</span></div></div>';
   }
   var rest = order.slice(3).map(function(i, k){
     var t = S.teams[i];
-    return '<li style="--tc:' + t.color + '"><span class="pl">' + places[k+3] + '</span><span class="rn">' + esc(t.name) + '</span><span class="rs' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</span></li>';
+    return '<li data-team="' + i + '" style="--tc:' + t.color + '"><span class="pl">' + places[k+3] + '</span><span class="rn">' + esc(t.name) + '</span><span class="rs' + (t.score<0 ? " neg" : "") + '">' + fmtPts(t.score) + '</span></li>';
   }).join("");
-  return '<div class="cluebox endbox"><div class="wintitle">🏆 ' + esc(title) + '</div><div class="podium">' + step(1, 2) + step(0, 1) + step(2, 3) + '</div>' +
-    (rest ? '<ol class="rank">' + rest + '</ol>' : '') + '</div>';
+  return '<div class="cluebox endbox' + (anim ? " anim" : "") + '"><div class="wintitle">🏆 ' + esc(title) + '</div><div class="endgrid' + (rest ? "" : " solo") + '"><div class="podium">' + step(1, 2) + step(0, 1) + step(2, 3) + '</div>' +
+    (rest ? '<ol class="rank">' + rest + '</ol>' : '') + '</div></div>';
 }
 function lobbyHTML(){
   return '<div class="lobby"><div class="qrbox">' + qrSvg(joinURL()) + '</div><div class="lobbytext"><div class="ltitle">Join the game!</div>' +
@@ -738,8 +766,9 @@ function openMenu(){
     '<button class="btn" data-mn="finish-by">⏱ ' + (S.endAt ? "Change or clear the finish-by time" : "Set a finish-by time") + '</button>' +
     '<button class="btn" data-mn="practice">\ud83e\udd16 Practice robots: ' + (robotOn() ? "ON (tap to turn off)" : "off (tap to turn on)") + '</button>' +
     '<button class="btn" data-mn="history">\ud83c\udfc6 Results history</button>' +
+    '<button class="btn" data-mn="buzzlog">📋 Buzz log (where each buzz came from)</button>' +
     '<button class="btn" data-mn="theme">🌓 Light / dark</button>' +
-    '<button class="btn ghost" data-m="close">Close</button></div><p class="dim small">Tap a team’s score card for a penalty, points, or control. Keys: Space = main button · C correct · W wrong · R show answer · U undo · 1–9 and 0 buzz for a team · J join · F full screen</p>');
+    '<button class="btn ghost" data-m="close">Close</button></div><p class="dim small">Tap a team’s score card for a penalty, points, or control. Keys: Space = main button · C correct · W wrong · R show answer · U undo · 1–9 and 0 buzz for a team with no iPad · J join · F full screen</p>');
   $$("[data-mn]", m).forEach(function(el){
     el.onclick = function(){
       var w = el.getAttribute("data-mn"); closeModal();
@@ -750,6 +779,7 @@ function openMenu(){
       else if(w==="theme"){ toggleTheme(); }
       else if(w==="practice") act("practice");
       else if(w==="history") openHistory();
+      else if(w==="buzzlog") openBuzzLog();
       else if(w==="finish-by") askFinishBy();
     };
   });
@@ -773,7 +803,7 @@ function boardClick(e){
   if((el = e.target.closest("[data-pick]"))){ var p = el.getAttribute("data-pick").split(","); act("pick", [+p[0], +p[1]]); return; }
   if((el = e.target.closest("[data-team]"))){
     var i = +el.getAttribute("data-team");
-    if(S.phase==="open" && S.locked.indexOf(i)<0){ collectBuzz(i, performance.now()); return; }   // a team without a device
+    if(S.phase==="open" && S.locked.indexOf(i)<0 && canBuzzFor(i)){ collectBuzz(i, performance.now(), "board"); return; }   // only a team without an iPad
     teamMenu(i); return;
   }
   if((el = e.target.closest("[data-tb]"))){
@@ -790,7 +820,7 @@ function boardKey(e){
   var bs = controls().btns, b = null;
   for(var i=0;i<bs.length;i++) if(bs[i].key===want){ b = bs[i]; break; }
   if(b){ e.preventDefault(); runControl(b); return; }
-  if(/^[0-9]$/.test(k) && S.phase==="open"){ var kt = k==="0" ? 9 : +k - 1; if(kt < S.teams.length) collectBuzz(kt, performance.now()); return; }
+  if(/^[0-9]$/.test(k) && S.phase==="open"){ var kt = k==="0" ? 9 : +k - 1; if(kt < S.teams.length && canBuzzFor(kt)) collectBuzz(kt, performance.now(), "key"); return; }
   if(want==="U" || ((e.ctrlKey || e.metaKey) && k==="z")){ e.preventDefault(); act("undo"); return; }
   if(want==="F") toggleFullscreen();
   if(want==="J") openJoin();

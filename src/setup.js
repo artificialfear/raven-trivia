@@ -188,7 +188,7 @@ function renderSetup(){
   function on(id, ev, fn){ var el = $("#" + id); if(el) el.addEventListener(ev, fn); }
   on("themeBtn", "click", toggleTheme);
   on("fsBtn", "click", toggleFullscreen);
-  on("resumeBtn", "click", function(){ startNet(); renderGame(); });
+  on("resumeBtn", "click", function(){ getAC(); loadSounds(); startNet(); renderGame(); });
   on("setSel", "change", function(e){ CFG.set = e.target.value; CFG.setChosen = true; saveCfg(); renderSetup(); });
   on("editSet", "click", function(){ openEditor("edit"); });
   on("copySet", "click", function(){ openEditor("copy"); });
@@ -213,7 +213,7 @@ function renderSetup(){
   on("optFinish", "change", function(e){ CFG.finishBy = e.target.value; CFG.finishByDay = new Date().toDateString(); saveCfg(); });
   on("howLink", "click", function(e){ e.preventDefault(); openHowTo(); });
   on("startBtn", "click", function(){
-    getAC();   // unlock sound with this tap
+    getAC(); loadSounds();   // unlock sound with this tap and load the recorded sounds
     function go(){ if(newGame()){ resetJoins(); store.set("rt_game", S); startNet(); renderGame(); sync(); } }
     if(S && S.phase!=="end" && S.phase!=="lobby") confirmBox("Start a new game?", "The game in progress (" + S.set + ") will be replaced.", "New game", go); else go();
   });

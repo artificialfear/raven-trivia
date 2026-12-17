@@ -84,14 +84,21 @@ var LOOP = null, LOOP_NAME = "";
 function playLoop(name, vol){
   if(LOOP_NAME===name && LOOP) return;
   stopLoop(); if(!soundOn()) return;
+  vol = vol==null ? 0.7 : vol;
+  loadSounds();
+  var b = BUF["loop:" + name];
+  if(b){ LOOP = { web: playBuf(b, vol, true) }; LOOP_NAME = name; return; }   // Web Audio: works without a fresh tap
   try{
     var v = (window.SOUND_VER||{})[name];
     // WAV loops without a gap; MP3 adds silence at the seam
-    LOOP = new Audio("sounds/" + name + ".wav" + (v ? "?v=" + v : "")); LOOP.loop = true; LOOP.volume = vol==null ? 0.7 : vol; LOOP_NAME = name;
+    LOOP = new Audio("sounds/" + name + ".wav" + (v ? "?v=" + v : "")); LOOP.loop = true; LOOP.volume = vol; LOOP_NAME = name;
     var p = LOOP.play(); if(p && p.catch) p.catch(function(){});
   }catch(e){}
 }
-function stopLoop(){ if(LOOP){ try{ LOOP.pause(); }catch(e){} } LOOP = null; LOOP_NAME = ""; }
+function stopLoop(){
+  if(LOOP){ try{ if(LOOP.web) LOOP.web.stop(); else LOOP.pause(); }catch(e){} }
+  LOOP = null; LOOP_NAME = "";
+}
 
 /* ---------- a different buzzer pitch for every team ---------- */
 var BUZZ_PITCH = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1397, 1568];

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.7 — December 17, 2026
+- **The Grudgeball sounds play on every board.** The recorded sounds (clue select, correct, incorrect, final round, victory, Daily Double, time's up, and the final-round music) now play through the same audio channel as the beeps. Before, some boards refused them unless someone had just tapped that screen, so a game run from the host remote fell back to plain beeps. Now one tap on the board (Start or Resume) is enough for the whole game.
+
 ## 1.2.6 — December 16, 2026
 - **+100 / −100 on the host remote, always.** Every team row has green +100 and red −100 buttons for penalties, bonuses and anything else that comes up. While a clue worth a different amount is up, ± that clue's value is also there. The board briefly shows a note when you change a score (for example "Bravo −100"). Undo still takes it back.
 

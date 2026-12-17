@@ -238,10 +238,41 @@ var SYNTH = {
   pick: function(){ tone([700], 0.06, "square", 0.08); },
   final: function(){ tone([392, 494, 587, 784], 0.25, "triangle", 0.2, 0.18); }
 };
+/* Recorded sounds play through the same Web Audio channel as the beeps. Before, they used <audio> tags, and some
+   browsers (ViewBoards, iPads) refuse an <audio> tag that starts without a fresh tap on that screen. A game run from the
+   host remote rarely taps the board, so the board fell back to beeps. Web Audio only needs ONE tap (Start), then every
+   sound works, whatever triggers it. */
+var BUF = {}, BUF_LOADING = false;
+function loadSounds(){
+  if(BUF_LOADING) return; var ac = getAC(); if(!ac || !window.fetch) return; BUF_LOADING = true;
+  var list = Object.keys(SOUND_FILES).map(function(k){ return { k:k, url:"sounds/" + SOUND_FILES[k] + ".mp3" }; });
+  list.push({ k:"loop:think", url:"sounds/think.wav" });
+  list.forEach(function(it){
+    var f = it.url.split("/").pop().replace(/\.\w+$/, ""), v = (window.SOUND_VER||{})[f];
+    fetch(it.url + (v ? "?v=" + v : "")).then(function(r){ return r.arrayBuffer(); }).then(function(ab){
+      // the callback form works on older Safari too
+      ac.decodeAudioData(ab, function(b){ BUF[it.k] = b; }, function(){});
+    }).catch(function(){});
+  });
+}
+function playBuf(b, vol, loop){
+  var ac = getAC(); if(!ac || !b) return null;
+  var src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = b; src.loop = !!loop; g.gain.value = vol==null ? 1 : vol;
+  src.connect(g); g.connect(ac.destination); src.start(0);
+  return src;
+}
+// any tap or key on the page wakes the sound up (and starts loading the recorded sounds)
+["pointerdown", "touchstart", "keydown"].forEach(function(ev){
+  document.addEventListener(ev, function(){ var ac = getAC(); if(ac){ try{ var b = ac.createBuffer(1, 1, 22050); playBuf(b, 0); }catch(e){} } loadSounds(); }, { capture:true, passive:true });
+});
 function sfx(k){
   if(!soundOn()) return;
   var f = SOUND_FILES[k];
   if(f){
+    loadSounds();
+    if(BUF[k] && getAC()){ playBuf(BUF[k], 1); return; }
+    // not decoded yet (the first second or two after the page opens): try the plain <audio> way, then a beep
     try{
       if(!SND[k]){ var v = (window.SOUND_VER||{})[f]; SND[k] = new Audio("sounds/" + f + ".mp3" + (v ? "?v=" + v : "")); SND[k].preload = "auto"; }
       var a = SND[k]; a.currentTime = 0;
